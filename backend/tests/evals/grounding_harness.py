@@ -41,6 +41,7 @@ class ToolInvocation:
 
     name: str
     arguments: dict
+    content: str
 
 
 @dataclass(frozen=True)
@@ -57,6 +58,7 @@ class TurnSetup:
     `NotImplementedError` if a tool touches them. `registry_overrides`
     replaces whole tool definitions (used to fake the static clock tool).
     `extra_system_messages` follow the system prompt, like the match-chip directive.
+    `history` is prior conversation (user/assistant message dicts) placed before the question.
     """
 
     team_repo: object = field(default_factory=UnusedTeamRepository)
@@ -64,6 +66,7 @@ class TurnSetup:
     match_repo: object = field(default_factory=UnusedMatchRepository)
     registry_overrides: dict[str, ToolDefinition] = field(default_factory=dict)
     extra_system_messages: tuple[str, ...] = ()
+    history: tuple[dict, ...] = ()
 
 
 async def run_turn(question: str, setup: TurnSetup) -> ObservedTurn:
@@ -79,6 +82,7 @@ async def run_turn(question: str, setup: TurnSetup) -> ObservedTurn:
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
         *({"role": "system", "content": text} for text in setup.extra_system_messages),
+        *setup.history,
         {"role": "user", "content": question},
     ]
 
@@ -122,11 +126,15 @@ async def passes_enough_attempts(
 
 
 def _recording(name: str, tool: ToolDefinition, invocations: list[ToolInvocation]):
-    """Same tool, but every validated call is appended to `invocations`."""
+    """Same tool, but every validated call and the content the model reads back
+    is appended to `invocations`."""
 
     async def handler(args: BaseModel):
-        invocations.append(ToolInvocation(name=name, arguments=args.model_dump()))
-        return await tool.handler(args)
+        execution = await tool.handler(args)
+        invocations.append(
+            ToolInvocation(name=name, arguments=args.model_dump(), content=execution.content)
+        )
+        return execution
 
     return tool.model_copy(update={"handler": handler})
 
