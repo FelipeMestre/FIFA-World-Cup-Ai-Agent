@@ -10,7 +10,8 @@ Accepted without a tool source, narrowly:
   repeat a wrong premise such as "not 8 goals");
 - years (1900-2100 integers written without separators or decimals);
 - list markers ("1." or "2)" at the start of a line);
-- the "per 90" stat unit.
+- the "per 90" stat unit;
+- names of standards models cite when formatting ("ISO 8601", "UTF-8").
 Tool output is read loosely (every digit run, so `14T09` yields 14 and 9).
 Normalisation: `1,250,000` is one number (comma groups of exactly three
 digits only); `30%` is grounded by `30` or `0.3`; a decimal answer like
@@ -37,6 +38,8 @@ _NUMBER = re.compile(
 _SOURCE_NUMBER = re.compile(r"\d+(?:\.\d+)?")
 _LIST_MARKER = re.compile(r"^\s*\d+[.)]\s", re.MULTILINE)
 _PER_NINETY = re.compile(r"\bper\s+90\b", re.IGNORECASE)
+# shortcut: explicit list, extend it when a live run flags another standard name.
+_STANDARD_NAMES = re.compile(r"\bISO[\s-]?8601\b|\bUTF-?8\b", re.IGNORECASE)
 _FIRST_YEAR, _LAST_YEAR = 1900, 2100
 
 
@@ -45,7 +48,7 @@ def assert_numbers_grounded(turn: ObservedTurn, allowed_text: str = "") -> None:
     sources = "\n".join(invocation.content for invocation in turn.tool_invocations)
     known = {Decimal(match) for match in _SOURCE_NUMBER.findall(sources)}
     known |= {value for _, value in _numbers(allowed_text)}
-    answer = _PER_NINETY.sub(" ", _LIST_MARKER.sub("", turn.answer))
+    answer = _STANDARD_NAMES.sub(" ", _PER_NINETY.sub(" ", _LIST_MARKER.sub("", turn.answer)))
     ungrounded = [
         token
         for token, value in _numbers(answer)

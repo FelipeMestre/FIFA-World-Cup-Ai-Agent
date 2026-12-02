@@ -64,6 +64,19 @@ def test_dates_and_times_are_matched_by_their_parts() -> None:
     assert_numbers_grounded(_turn(answer, CLOCK_TEXT))
 
 
+def test_standard_names_are_ignored() -> None:
+    # Real Claude Haiku 5.5 answer to the UTC clock eval.
+    answer = (
+        "The current UTC date and time is 14 March 2031, 09:26:00 (ISO 8601: 2031-03-14T09:26:00Z)."
+    )
+    assert_numbers_grounded(_turn(answer, CLOCK_TEXT))
+
+
+def test_number_after_an_unlisted_acronym_is_still_checked() -> None:
+    with pytest.raises(AssertionError, match="32"):
+        assert_numbers_grounded(_turn("FIFA 32 teams took part.", CLOCK_TEXT))
+
+
 def test_numbered_list_markers_are_ignored() -> None:
     answer = "Top scorers:\n1. Messi - 47 goals\n2) Mbappe - 7 appearances\n  3. Kane"
     assert_numbers_grounded(_turn(answer, PLAYER_JSON))
