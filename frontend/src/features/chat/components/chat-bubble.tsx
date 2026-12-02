@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { Check, ChevronDown, ChevronRight, Copy, RotateCw, Wrench } from "lucide-react";
 
 import { AssistantMark } from "@/components/shared/assistant-mark";
+import { AnswerRating } from "@/features/chat/components/answer-feedback";
 import { AssistantMarkdown } from "@/features/chat/components/assistant-markdown";
 import type { ChatMessage } from "@/features/chat/types";
 
@@ -116,16 +117,20 @@ export function ToolCallIndicator({ name }: { name: string }) {
 }
 
 /**
- * Copy / regenerate row under a finished answer (HomeActive.dc.html). The
- * design also shows a follow-up suggestion here; the backend sends no such
- * field, so it is left out rather than faked.
+ * Copy / regenerate / rating row under a finished answer (HomeActive.dc.html).
+ * The design also shows a follow-up suggestion here; the backend sends no
+ * such field, so it is left out rather than faked.
  */
 export function AnswerActions({
   answerText,
   onRegenerate,
+  onCopied,
+  onRate,
 }: {
   answerText: string;
   onRegenerate?: () => void;
+  onCopied?: () => void;
+  onRate?: (value: boolean, comment?: string) => void;
 }) {
   const [copied, setCopied] = useState(false);
 
@@ -133,6 +138,7 @@ export function AnswerActions({
     try {
       await navigator.clipboard.writeText(answerText);
       setCopied(true);
+      onCopied?.();
       setTimeout(() => setCopied(false), 1500);
     } catch {
       // Clipboard is unavailable without a secure context or permission;
@@ -141,7 +147,7 @@ export function AnswerActions({
   }
 
   return (
-    <div className="flex items-center gap-1 text-ink-muted">
+    <div className="flex flex-wrap items-center gap-1 text-ink-muted">
       <button
         type="button"
         onClick={copy}
@@ -160,6 +166,7 @@ export function AnswerActions({
           <RotateCw className="size-4" aria-hidden />
         </button>
       ) : null}
+      {onRate ? <AnswerRating onRate={onRate} /> : null}
     </div>
   );
 }

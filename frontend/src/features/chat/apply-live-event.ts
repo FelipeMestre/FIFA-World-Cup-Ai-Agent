@@ -34,13 +34,26 @@ function parseMetadata(raw: unknown): ChatMessage["metadata"] {
   return { matchSelector: { matchId: matchSelector.match_id, label: matchSelector.label } };
 }
 
-function userMessage(content: string, metadata?: unknown): ChatMessage {
+function userMessage(content: string, serverId: number, metadata?: unknown): ChatMessage {
   return {
     id: makeId(),
+    serverId,
     role: "user",
     parts: [{ type: "text", content }],
     metadata: parseMetadata(metadata),
   };
+}
+
+/** Stamps the persisted id onto an already-shown user message, if it lacks one. */
+export function withServerId(
+  messages: ChatMessage[],
+  target: ChatMessage,
+  serverId: number,
+): ChatMessage[] {
+  if (target.serverId !== undefined) return messages;
+  return messages.map((message) =>
+    message.id === target.id ? { ...message, serverId } : message,
+  );
 }
 
 /** Appends a content delta onto the last text part, or starts a new one. */
@@ -103,12 +116,16 @@ export function applyLiveEvent(
       previous?.role === "user" &&
       textOf(previous) === event.content
     ) {
-      return messages;
+      return withServerId(messages, previous, event.message_id);
     }
     if (last?.role === "user" && textOf(last) === event.content) {
-      return [...messages, streamingAssistant()];
+      return [...withServerId(messages, last, event.message_id), streamingAssistant()];
     }
-    return [...messages, userMessage(event.content, event.metadata), streamingAssistant()];
+    return [
+      ...messages,
+      userMessage(event.content, event.message_id, event.metadata),
+      streamingAssistant(),
+    ];
   }
 
   switch (event.type) {

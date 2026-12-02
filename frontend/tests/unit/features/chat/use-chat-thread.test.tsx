@@ -821,6 +821,45 @@ describe("useChatThread", () => {
     expect(first.result.current.messages).toHaveLength(0);
   });
 
+  it("stores the persisted user message id once the send is acknowledged", async () => {
+    // No live echo: only the POST ack carries the id.
+    sendMessageMock.mockImplementationOnce(async (conversationId: string) => ({
+      conversationId,
+      messageId: 12,
+    }));
+    const { result } = renderHook(() => useChatThread());
+
+    await act(async () => {
+      await result.current.submit("Hi there");
+    });
+
+    expect(result.current.messages[0]?.role).toBe("user");
+    expect(result.current.messages[0]?.serverId).toBe(12);
+  });
+
+  it("keeps the persisted id of a user message pushed from another window", async () => {
+    const urlId = "550e8400-e29b-41d4-a716-446655440000";
+    renderHook(() => useChatThread({ urlConversationId: urlId }));
+    const second = renderHook(() => useChatThread({ urlConversationId: urlId }));
+
+    await waitFor(() => {
+      expect(harness.openedHandlers).toHaveLength(2);
+    });
+
+    act(() => {
+      harness.openedHandlers[1]?.({
+        type: "user_message",
+        content: "From the other window",
+        message_id: 4,
+        conversation_id: urlId,
+        title: "From the other window",
+        cursor: "9-0",
+      });
+    });
+
+    expect(second.result.current.messages[0]?.serverId).toBe(4);
+  });
+
   it("keeps stored history when the live socket has nothing new to replay", async () => {
     const urlId = "550e8400-e29b-41d4-a716-446655440000";
     getConversationMessagesMock.mockResolvedValue({

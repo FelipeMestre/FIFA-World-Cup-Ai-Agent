@@ -272,6 +272,7 @@ export function HomeShell({
                 >
                   {hasThread && (
                     <HomeThread
+                      conversationId={conversationId}
                       messages={messages}
                       openEntity={panel.state.openEntity}
                       onOpenEntity={panel.openEntity}
