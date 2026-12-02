@@ -1,4 +1,4 @@
-"""Managed Postgres providers (Render, Heroku, ...) hand out `postgres://` or
+"""Managed Postgres providers (Neon, Heroku, ...) hand out `postgres://` or
 `postgresql://` URLs, but the async engine needs the `+asyncpg` driver marker.
 `PostgresConfig` normalizes the scheme so the env var can be wired verbatim.
 """

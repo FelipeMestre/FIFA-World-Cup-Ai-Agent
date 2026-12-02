@@ -12,7 +12,7 @@ Everything runs on free plans, with nothing left running while the app is idle:
 | LLM | OpenRouter `openrouter/free` | 50 requests/day (1,000/day after a one-time $10 credit purchase) |
 
 Local development and `docker compose` keep the Arq worker (`TASK_QUEUE_BACKEND=arq`, the
-default), and `render.yaml` still works as before. The backend now imports the `vercel-queue`
+default). The backend now imports the `vercel-queue`
 package in every mode, so after pulling this change rebuild the images
 (`docker compose build backend worker`) or reinstall a local venv
 (`pip install -r backend/requirements.txt`). Without that, the backend fails at import.
@@ -64,8 +64,30 @@ cd backend && DATABASE_URL="$NEON_DATABASE_URL" alembic upgrade head
 ```
 
 Starting from an empty database instead: run the migration above, then create the first
-admin with the script in `docs/deploy-render.md` (section 2), run locally with
-`DATABASE_URL="$NEON_DATABASE_URL"`.
+admin from your machine (there is no signup endpoint). Choose your own email and password:
+
+```bash
+cd backend && DATABASE_URL="$NEON_DATABASE_URL" ADMIN_EMAIL=you@example.com ADMIN_PASSWORD='choose-a-strong-one' python - <<'PY'
+import asyncio, os
+from datetime import UTC, datetime
+from src.domain.auth.services import password_service
+from src.infra.postgres.config import engine
+from src.infra.postgres.schemas.auth_schema import UserSchema
+
+async def main():
+    async with engine.begin() as conn:
+        await conn.execute(UserSchema.__table__.insert(), [{
+            "email": os.environ["ADMIN_EMAIL"],
+            "name": "Admin",
+            "password_hash": password_service.hash_password(os.environ["ADMIN_PASSWORD"]),
+            "is_admin": True,
+            "created_at": datetime.now(UTC),
+        }])
+    await engine.dispose()
+
+asyncio.run(main())
+PY
+```
 
 ## 3. Backend project
 

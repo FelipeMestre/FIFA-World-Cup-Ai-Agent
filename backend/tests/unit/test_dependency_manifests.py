@@ -1,8 +1,8 @@
 """Two dependency manifests must agree. Vercel's Python builder installs from
 `pyproject.toml` whenever one exists and never reads `requirements.txt`, while
-the Dockerfiles (docker-compose, Render) install from `requirements.txt`. The
-runtime pins in `[project].dependencies` must therefore be exactly the
-`requirements.txt` pins minus the dev-only tooling `Dockerfile.prod` strips.
+the docker-compose image installs from `requirements.txt`. The runtime pins in
+`[project].dependencies` must therefore be exactly the `requirements.txt` pins
+minus the dev-only test and lint tooling.
 """
 
 import re
@@ -10,7 +10,7 @@ import tomllib
 from pathlib import Path
 
 _BACKEND_ROOT = Path(__file__).resolve().parents[2]
-# Same list `Dockerfile.prod` filters out of the production image.
+# Test and lint tooling: needed in development, never at runtime.
 _DEV_ONLY_PACKAGES = {"pytest", "pytest-asyncio", "ruff", "iniconfig", "pluggy"}
 
 
