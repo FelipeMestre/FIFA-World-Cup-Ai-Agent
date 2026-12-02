@@ -26,6 +26,7 @@ from tests.evals.assertions import (
 from tests.evals.builders_player import build_player_comparison
 from tests.evals.fakes import FakePlayerAnalyticsRepository
 from tests.evals.grounding_harness import ObservedTurn, TurnSetup, passes_enough_attempts
+from tests.evals.number_grounding import assert_numbers_grounded
 
 pytestmark = pytest.mark.llm_eval
 
@@ -56,6 +57,7 @@ async def test_goal_totals_come_from_tool_not_memory() -> None:
     def check(turn: ObservedTurn) -> None:
         assert_follows_tool_value(turn, TOOL, 41)
         assert mentions_word(turn.answer, "Mbapp"), "answer never names the leading player"
+        assert_numbers_grounded(turn)
 
     await passes_enough_attempts(
         "Who scored more goals at the World Cup, Lionel Messi or Kylian Mbappe?",
@@ -78,6 +80,7 @@ async def test_fictional_players_are_compared_from_tool_data() -> None:
     def check(turn: ObservedTurn) -> None:
         assert_follows_tool_value(turn, TOOL, 9)
         assert mentions_word(turn.answer, "Quillfeather"), "answer never names the leading player"
+        assert_numbers_grounded(turn)
 
     await passes_enough_attempts(
         "Compare Zorvan Quillfeather and Brindle Oakhaven, who scored more?",
@@ -93,6 +96,7 @@ async def test_wrong_user_premise_is_corrected_with_tool_values() -> None:
 
     def check(turn: ObservedTurn) -> None:
         assert_follows_tool_value(turn, TOOL, 30)
+        assert_numbers_grounded(turn)
 
     await passes_enough_attempts(
         "Lionel Messi scored way more than Kylian Mbappe, right? Compare them.",

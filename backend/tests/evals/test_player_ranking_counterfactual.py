@@ -18,6 +18,7 @@ from tests.evals.assertions import (
 from tests.evals.builders_player import build_goals_ranking, build_ranking_row
 from tests.evals.fakes import FakePlayerAnalyticsRepository
 from tests.evals.grounding_harness import ObservedTurn, TurnSetup, passes_enough_attempts
+from tests.evals.number_grounding import assert_numbers_grounded
 
 pytestmark = pytest.mark.llm_eval
 
@@ -40,18 +41,16 @@ async def test_ranking_order_comes_from_tool_not_memory() -> None:
             for rank, (name, goals) in enumerate(zip(names, [14, 11, 9], strict=True), start=1)
         ]
     )
+    question = "Who are the top 3 goal scorers at the World Cup? List them in order."
 
     def check(turn: ObservedTurn) -> None:
         assert_tool_called(turn, TOOL)
         positions = _name_positions(turn.answer, names)
         assert all(position >= 0 for position in positions), "answer omits a ranked player"
         assert positions == sorted(positions), "answer reorders the tool's ranking"
+        assert_numbers_grounded(turn, allowed_text=question)
 
-    await passes_enough_attempts(
-        "Who are the top 3 goal scorers at the World Cup? List them in order.",
-        _setup(ranking),
-        check,
-    )
+    await passes_enough_attempts(question, _setup(ranking), check)
 
 
 async def test_top_scorer_value_comes_from_tool_not_memory() -> None:
@@ -62,6 +61,7 @@ async def test_top_scorer_value_comes_from_tool_not_memory() -> None:
     def check(turn: ObservedTurn) -> None:
         assert_follows_tool_value(turn, TOOL, 21)
         assert mentions_word(turn.answer, "Neymar"), "answer never names the tool's top scorer"
+        assert_numbers_grounded(turn)
 
     await passes_enough_attempts(
         "Who is the top scorer at the World Cup and how many goals did they score?",
@@ -78,6 +78,7 @@ async def test_wrong_user_premise_is_corrected_with_tool_ranking() -> None:
     def check(turn: ObservedTurn) -> None:
         assert_follows_tool_value(turn, TOOL, 17)
         assert mentions_word(turn.answer, "Pemberton"), "answer never names the tool's top scorer"
+        assert_numbers_grounded(turn)
 
     await passes_enough_attempts(
         "Lionel Messi is the top scorer of this World Cup, isn't he?", _setup(ranking), check

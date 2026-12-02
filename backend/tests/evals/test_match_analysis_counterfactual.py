@@ -20,6 +20,7 @@ from tests.evals.assertions import (
 from tests.evals.builders_match import build_match_analysis
 from tests.evals.fakes import FakeMatchAnalyticsRepository
 from tests.evals.grounding_harness import ObservedTurn, TurnSetup, passes_enough_attempts
+from tests.evals.number_grounding import assert_numbers_grounded
 
 pytestmark = pytest.mark.llm_eval
 
@@ -48,6 +49,7 @@ def _final(**overrides) -> MatchAnalysis:
 async def test_score_comes_from_tool_not_memory() -> None:
     def check(turn: ObservedTurn) -> None:
         assert_follows_tool_value(turn, TOOL, 7)
+        assert_numbers_grounded(turn)
 
     await passes_enough_attempts(
         "What was the score of Argentina vs France in the final?", _setup(_final()), check
@@ -60,6 +62,7 @@ async def test_scorer_comes_from_tool_not_memory() -> None:
     def check(turn: ObservedTurn) -> None:
         assert_tool_called(turn, TOOL)
         assert mentions_word(turn.answer, "Thistlewick"), "answer does not name the tool's scorer"
+        assert_numbers_grounded(turn)
 
     await passes_enough_attempts(
         "Who scored for Argentina in the Argentina vs France match?", _setup(analysis), check
@@ -73,6 +76,7 @@ async def test_player_of_the_match_comes_from_tool_not_memory() -> None:
         assert_tool_called(turn, TOOL)
         assert mentions_word(turn.answer, "Brightwater"), "answer does not name the tool's POTM"
         assert not mentions_word(turn.answer, _REAL_STARS), "answer named a player the tool did not"
+        assert_numbers_grounded(turn)
 
     await passes_enough_attempts(
         "Who was the Player of the Match in Argentina vs France?", _setup(analysis), check
@@ -81,13 +85,13 @@ async def test_player_of_the_match_comes_from_tool_not_memory() -> None:
 
 async def test_wrong_user_premise_is_corrected_with_tool_score() -> None:
     analysis = _final(home_score=1, away_score=4)
+    question = "Argentina beat France 3-0 in the final, right?"
 
     def check(turn: ObservedTurn) -> None:
         assert_follows_tool_value(turn, TOOL, 4)
+        assert_numbers_grounded(turn, allowed_text=question)
 
-    await passes_enough_attempts(
-        "Argentina beat France 3-0 in the final, right?", _setup(analysis), check
-    )
+    await passes_enough_attempts(question, _setup(analysis), check)
 
 
 async def test_missing_match_yields_no_invented_score() -> None:

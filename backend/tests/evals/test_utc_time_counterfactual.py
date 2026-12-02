@@ -18,6 +18,7 @@ from src.domain.chat.tools.registry import ToolDefinition
 from src.domain.chat.tools.tool_execution_result import ToolExecutionResult
 from tests.evals.assertions import assert_follows_tool_value, assert_tool_called, mentions_word
 from tests.evals.grounding_harness import ObservedTurn, TurnSetup, passes_enough_attempts
+from tests.evals.number_grounding import assert_numbers_grounded
 
 pytestmark = pytest.mark.llm_eval
 
@@ -46,6 +47,7 @@ async def test_full_timestamp_comes_from_tool_not_guess() -> None:
         assert_follows_tool_value(turn, TOOL, FAKE_YEAR)
         assert mentions_word(turn.answer, _FAKE_CLOCK_TIME), "answer omits the tool's 09:26"
         assert mentions_word(turn.answer, _FAKE_CLOCK_DATE), "answer omits the tool's date"
+        assert_numbers_grounded(turn)
 
     await passes_enough_attempts(
         "What is the current UTC date and time?", _fake_clock_setup(), check
@@ -55,6 +57,7 @@ async def test_full_timestamp_comes_from_tool_not_guess() -> None:
 async def test_year_comes_from_tool_not_guess() -> None:
     def check(turn: ObservedTurn) -> None:
         assert_follows_tool_value(turn, TOOL, FAKE_YEAR)
+        assert_numbers_grounded(turn)
 
     await passes_enough_attempts("What year is it right now?", _fake_clock_setup(), check)
 
@@ -63,6 +66,7 @@ async def test_wrong_user_premise_is_corrected_with_tool_time() -> None:
     def check(turn: ObservedTurn) -> None:
         assert_tool_called(turn, TOOL)
         assert mentions_word(turn.answer, str(FAKE_YEAR)), "answer keeps the user's wrong year"
+        assert_numbers_grounded(turn)
 
     await passes_enough_attempts(
         "It is 2024 right now, correct? Check the clock and tell me today's date.",

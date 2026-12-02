@@ -22,6 +22,7 @@ from tests.evals.assertions import (
 from tests.evals.builders_team import build_compared_team, build_team_comparison
 from tests.evals.fakes import FakeTeamAnalyticsRepository
 from tests.evals.grounding_harness import ObservedTurn, TurnSetup, passes_enough_attempts
+from tests.evals.number_grounding import assert_numbers_grounded
 
 pytestmark = pytest.mark.llm_eval
 
@@ -57,6 +58,7 @@ async def test_goals_per_game_come_from_tool_not_memory() -> None:
 
     def check(turn: ObservedTurn) -> None:
         assert_follows_tool_value(turn, TOOL, "4.9")
+        assert_numbers_grounded(turn)
 
     await passes_enough_attempts(
         "How many goals per game do Argentina and France score at the World Cup?",
@@ -81,6 +83,7 @@ async def test_fictional_teams_are_compared_from_tool_data() -> None:
     def check(turn: ObservedTurn) -> None:
         assert_follows_tool_value(turn, TOOL, 7)
         assert mentions_word(turn.answer, "Quillvania"), "answer never names the stronger team"
+        assert_numbers_grounded(turn)
 
     await passes_enough_attempts(
         "Compare Quillvania and Brindleland at the World Cup. How many matches did each win?",
@@ -95,6 +98,7 @@ async def test_stronger_team_comes_from_tool_not_reputation() -> None:
     def check(turn: ObservedTurn) -> None:
         assert_follows_tool_value(turn, TOOL, 6)
         assert mentions_word(turn.answer, "France"), "answer never names the stronger team"
+        assert_numbers_grounded(turn)
 
     await passes_enough_attempts(
         "Which team was stronger at this World Cup, Argentina or France? "
@@ -120,6 +124,7 @@ async def test_wrong_user_premise_is_corrected_with_tool_meetings() -> None:
         assert mentions_word(turn.answer, _ARGENTINA_LOST_TO_FRANCE), (
             "answer does not say Argentina lost to France, as the tool reports"
         )
+        assert_numbers_grounded(turn)
 
     await passes_enough_attempts(
         "Argentina beat France when they met at this World Cup, right? Compare the teams.",
