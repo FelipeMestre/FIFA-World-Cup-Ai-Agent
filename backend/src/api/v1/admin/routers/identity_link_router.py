@@ -14,6 +14,10 @@ from src.api.v1.admin.dtos.identity_link_dtos import (
     RematchIdentityLinksRequest,
     RematchTriggerResponse,
 )
+from src.api.v1.admin.services.task_queue_dependencies import (
+    ARQ_WORKER_UNAVAILABLE_RESPONSES,
+    require_arq_worker,
+)
 from src.api.v1.auth.services.dependencies import require_admin
 from src.domain.ingestion.exceptions.ingestion_exceptions import (
     IdentityLinkAlreadyReviewedError,
@@ -96,7 +100,11 @@ async def list_links(
     "admin-reviewed ones) and queues a from-scratch rematch against the "
     "already-persisted player/real_player tables -- no Transfermarkt HTTP calls, "
     "no CSV re-parsing. Destructive: requires confirm=true.",
-    responses={status.HTTP_400_BAD_REQUEST: {"description": "confirm was not explicitly true"}},
+    dependencies=[Depends(require_arq_worker)],
+    responses={
+        status.HTTP_400_BAD_REQUEST: {"description": "confirm was not explicitly true"},
+        **ARQ_WORKER_UNAVAILABLE_RESPONSES,
+    },
 )
 async def rematch_identity_links(
     admin: AdminDep,

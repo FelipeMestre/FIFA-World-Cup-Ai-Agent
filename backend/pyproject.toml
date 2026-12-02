@@ -17,3 +17,9 @@ addopts = '-m "not llm_eval"'
 markers = [
     "llm_eval: calls the real LLM through OpenRouter (opt-in: pytest -m llm_eval, needs OPENROUTER_API_KEY)",
 ]
+
+# Production on Vercel (TASK_QUEUE_BACKEND=vercel): at build time Vercel imports
+# this module and compiles each @subscribe handler into a private
+# queue-triggered function -- the serverless stand-in for the Arq worker.
+[[tool.vercel.subscribers]]
+entrypoint = "src.infra.task_queue.vercel_subscribers"

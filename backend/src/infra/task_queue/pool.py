@@ -1,18 +1,35 @@
 """Redis connection pool + thin enqueue wrappers. Keeps Arq's `enqueue_job`
 string-based API out of the admin router -- callers invoke a named function
 with typed arguments instead.
+
+With `TASK_QUEUE_BACKEND=vercel` there is no Arq worker: the chat wrappers
+publish to Vercel Queues instead (see `vercel_queue.py`), and anything that
+would still reach Arq fails fast rather than enqueueing a job nobody consumes.
 """
 
 from arq import create_pool
 from arq.connections import ArqRedis, RedisSettings
 
+from src.infra.task_queue import vercel_queue
 from src.infra.task_queue.config import task_queue_settings
 
 _pool: ArqRedis | None = None
 
 
+class ArqWorkerUnavailableError(RuntimeError):
+    """Raised when an Arq job is enqueued while `TASK_QUEUE_BACKEND=vercel`."""
+
+
+def _publishes_to_vercel_queues() -> bool:
+    return task_queue_settings.TASK_QUEUE_BACKEND == "vercel"
+
+
 async def get_arq_pool() -> ArqRedis:
     global _pool
+    if _publishes_to_vercel_queues():
+        raise ArqWorkerUnavailableError(
+            "TASK_QUEUE_BACKEND=vercel runs no Arq worker; this job would never be consumed"
+        )
     if _pool is None:
         _pool = await create_pool(RedisSettings.from_dsn(task_queue_settings.REDIS_URL))
     return _pool
@@ -65,6 +82,18 @@ async def enqueue_chat_reply(
     user_message_id: int,
     context: dict | None = None,
 ) -> None:
+    if _publishes_to_vercel_queues():
+        await vercel_queue.publish_job(
+            vercel_queue.CHAT_REPLY_TOPIC,
+            {
+                "conversation_id": conversation_id,
+                "user_id": user_id,
+                "user_message": user_message,
+                "user_message_id": user_message_id,
+                "context": context,
+            },
+        )
+        return
     pool = await get_arq_pool()
     await pool.enqueue_job(
         "generate_chat_reply_task",
@@ -79,5 +108,15 @@ async def enqueue_chat_reply(
 async def enqueue_categorize_conversation(
     conversation_id: str, user_id: int, first_message: str
 ) -> None:
+    if _publishes_to_vercel_queues():
+        await vercel_queue.publish_job(
+            vercel_queue.CATEGORIZE_CONVERSATION_TOPIC,
+            {
+                "conversation_id": conversation_id,
+                "user_id": user_id,
+                "first_message": first_message,
+            },
+        )
+        return
     pool = await get_arq_pool()
     await pool.enqueue_job("categorize_conversation_task", conversation_id, user_id, first_message)
