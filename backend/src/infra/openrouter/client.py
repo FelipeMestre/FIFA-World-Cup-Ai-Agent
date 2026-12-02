@@ -46,6 +46,7 @@ class _HttpxOpenRouterClient:
         body: dict = {
             "models": self._config.MODELS,
             "messages": _apply_system_prompt_caching(messages),
+            "reasoning": {"effort": self._config.REASONING_EFFORT},
             "stream": True,
         }
         if tools:
