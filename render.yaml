@@ -58,6 +58,12 @@ services:
         sync: false
       - key: OPENROUTER_APP_URL # public URL of the frontend service
         sync: false
+      - key: LANGFUSE_PUBLIC_KEY # feedback scores are sent from the API
+        sync: false
+      - key: LANGFUSE_SECRET_KEY
+        sync: false
+      - key: LANGFUSE_BASE_URL
+        sync: false
 
   - type: worker
     name: worker
