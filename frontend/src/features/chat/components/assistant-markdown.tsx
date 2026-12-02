@@ -1,6 +1,7 @@
 import Markdown, { type Components } from "react-markdown";
 import remarkGfm from "remark-gfm";
 
+import { rehypeFadeInWords } from "@/features/chat/components/rehype-fade-in-words";
 import { cn } from "@/lib/utils";
 
 /**
@@ -93,9 +94,22 @@ const markdownComponents: Components = {
   ),
 };
 
-export function AssistantMarkdown({ content }: { content: string }) {
+const FADE_IN_REHYPE_PLUGINS = [rehypeFadeInWords];
+
+/** `fadeInWords`: wrap words so each one fades in as it is revealed (live answers only). */
+export function AssistantMarkdown({
+  content,
+  fadeInWords = false,
+}: {
+  content: string;
+  fadeInWords?: boolean;
+}) {
   return (
-    <Markdown remarkPlugins={[remarkGfm]} components={markdownComponents}>
+    <Markdown
+      remarkPlugins={[remarkGfm]}
+      rehypePlugins={fadeInWords ? FADE_IN_REHYPE_PLUGINS : undefined}
+      components={markdownComponents}
+    >
       {content}
     </Markdown>
   );

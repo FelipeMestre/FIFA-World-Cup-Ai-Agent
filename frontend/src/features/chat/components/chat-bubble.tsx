@@ -6,6 +6,7 @@ import { Check, ChevronDown, ChevronRight, Copy, RotateCw, Wrench } from "lucide
 import { AssistantMark } from "@/components/shared/assistant-mark";
 import { AnswerRating } from "@/features/chat/components/answer-feedback";
 import { AssistantMarkdown } from "@/features/chat/components/assistant-markdown";
+import { useSmoothStreamText } from "@/features/chat/hooks/use-smooth-stream-text";
 import type { ChatMessage } from "@/features/chat/types";
 
 /**
@@ -59,10 +60,19 @@ export function AssistantBubble({
   );
 }
 
-export function AssistantText({ children }: { children: string }) {
+export function AssistantText({
+  children,
+  isStreaming = false,
+}: {
+  children: string;
+  isStreaming?: boolean;
+}) {
+  const visibleText = useSmoothStreamText(children, isStreaming);
+  // Fixed at mount: live answers fade their words in, replayed ones render plain.
+  const [arrivedLive] = useState(isStreaming);
   return (
     <div className="flex max-w-[680px] flex-col gap-ds-3 text-body-lg leading-[26px] text-ink-secondary">
-      <AssistantMarkdown content={children} />
+      <AssistantMarkdown content={visibleText} fadeInWords={arrivedLive} />
     </div>
   );
 }

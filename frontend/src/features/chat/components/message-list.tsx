@@ -164,6 +164,7 @@ export function MessageList({
                         <MessagePartView
                           key={`${answer.id}-${index}`}
                           part={part}
+                          isStreaming={answer.isStreaming}
                           openEntity={openEntity}
                           onOpenEntity={(ref) => {
                             if (!isSameEntity(openEntity, ref)) recordFeedback("widget_details_opened");
