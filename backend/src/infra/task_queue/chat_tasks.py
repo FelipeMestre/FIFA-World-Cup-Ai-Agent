@@ -41,10 +41,21 @@ import json
 import logging
 from uuid import UUID
 
+from langfuse import LangfuseSpan
+
 from src.domain.chat.exceptions.chat_exceptions import ChatServiceUnavailable
 from src.domain.chat.services.chat_service import ChatService
+from src.domain.chat.services.chat_turn_events import MessageDoneEvent
 from src.domain.chat.tools.registry import build_tool_registry
+from src.infra.langfuse.client import get_langfuse
+from src.infra.langfuse.tracing import (
+    TracedOpenRouterClient,
+    trace_chat_turn,
+    trace_conversation_categorization,
+    trace_tool_registry,
+)
 from src.infra.openrouter.client import get_openrouter_client
+from src.infra.openrouter.config import openrouter_settings
 from src.infra.postgres.config import SessionFactory
 from src.infra.postgres.repositories.chat_message_repository import get_chat_message_repository
 from src.infra.postgres.repositories.chat_turn_failure_repository import (
@@ -104,6 +115,18 @@ async def _record_turn_failure(conversation_id: str, user_message_id: int, detai
         )
 
 
+def _traced_openrouter_client(generation_name: str) -> TracedOpenRouterClient:
+    return TracedOpenRouterClient(
+        get_openrouter_client(),
+        get_langfuse(),
+        generation_name=generation_name,
+        model_parameters={
+            "models": openrouter_settings.MODELS,
+            "reasoning_effort": openrouter_settings.REASONING_EFFORT,
+        },
+    )
+
+
 async def generate_chat_reply_task(
     ctx: dict,
     conversation_id: str,
@@ -122,14 +145,18 @@ async def generate_chat_reply_task(
     await redis_client.expire(progress_key, TURN_IN_PROGRESS_TTL_SECONDS)
 
     try:
+        langfuse = get_langfuse()
         async with session_scope() as session:
             chat_service = ChatService(
                 conversation_cache=get_conversation_cache_repository(redis_client),
-                openrouter_client=get_openrouter_client(),
-                tool_registry=build_tool_registry(
-                    get_team_analytics_repository(session),
-                    get_player_analytics_repository(session),
-                    get_match_analytics_repository(session),
+                openrouter_client=_traced_openrouter_client("generate-chat-reply"),
+                tool_registry=trace_tool_registry(
+                    build_tool_registry(
+                        get_team_analytics_repository(session),
+                        get_player_analytics_repository(session),
+                        get_match_analytics_repository(session),
+                    ),
+                    langfuse,
                 ),
                 conversation_repo=get_conversation_repository(session),
                 chat_message_repo=get_chat_message_repository(session),
@@ -138,13 +165,22 @@ async def generate_chat_reply_task(
                 session=session,
             )
             try:
-                async for event in chat_service.send_message(
-                    conversation_id=UUID(conversation_id),
+                with trace_chat_turn(
+                    langfuse,
+                    conversation_id=conversation_id,
                     user_id=user_id,
                     user_message=user_message,
-                    context=context,
-                ):
-                    await redis_client.xadd(stream_key, serialize_chat_turn_event(event))
+                    user_message_id=user_message_id,
+                ) as turn:
+                    async for event in chat_service.send_message(
+                        conversation_id=UUID(conversation_id),
+                        user_id=user_id,
+                        user_message=user_message,
+                        context=context,
+                    ):
+                        if isinstance(event, MessageDoneEvent):
+                            turn.update(output=event.content)
+                        await redis_client.xadd(stream_key, serialize_chat_turn_event(event))
             except ChatServiceUnavailable as exc:
                 # Non-recoverable-turn signal, published to the stream for
                 # any watcher instead of raised into a live SSE response.
@@ -203,7 +239,7 @@ async def categorize_conversation_task(
     event stream (`user_events_key`) so every connected device picks it up
     via the SSE endpoint in `conversation_router.py`.
 
-    Calls `get_openrouter_client().create_chat_completion` directly (no
+    Calls the (Langfuse-traced) OpenRouter client directly (no
     `ToolCallExecutor` -- this is a single-shot classification, not a
     conversation with tools) and aggregates the streamed `delta_content`
     into one string itself, since the client has no non-streaming mode.
@@ -217,50 +253,62 @@ async def categorize_conversation_task(
     cosmetic feature. Never retried.
     """
     try:
-        content_parts: list[str] = []
-        async for chunk in get_openrouter_client().create_chat_completion(
-            _categorization_messages(first_message)
-        ):
-            if chunk.delta_content:
-                content_parts.append(chunk.delta_content)
-
-        try:
-            parsed = json.loads("".join(content_parts))
-        except json.JSONDecodeError:
-            parsed = None
-
-        title = parsed.get("title") if isinstance(parsed, dict) else None
-        icon = parsed.get("icon") if isinstance(parsed, dict) else None
-        if (
-            not isinstance(title, str)
-            or not title.strip()
-            or not isinstance(icon, str)
-            or icon not in CATEGORY_ICONS
-        ):
-            # Expected-possible LLM-formatting miss, not a bug -- log and
-            # walk away. The conversation keeps its default title/no icon.
-            logger.warning(
-                "categorize_conversation_task got an unusable response for conversation %s: %r",
-                conversation_id,
-                parsed,
-            )
-            return
-        title = title.strip()
-
-        async with session_scope() as session:
-            await get_conversation_repository(session).update_category(
-                UUID(conversation_id), title, icon
-            )
-            await session.commit()
-
-        await redis_client.xadd(
-            user_events_key(user_id),
-            serialize_conversation_categorized_event(
-                ConversationCategorizedEvent(
-                    conversation_id=conversation_id, title=title, icon=icon
-                )
-            ),
-            maxlen=USER_EVENTS_STREAM_MAXLEN,
-        )
+        with trace_conversation_categorization(
+            get_langfuse(),
+            conversation_id=conversation_id,
+            user_id=user_id,
+            first_message=first_message,
+        ) as categorization:
+            await _categorize_conversation(categorization, conversation_id, user_id, first_message)
     except Exception:
         logger.exception("categorize_conversation_task failed for conversation %s", conversation_id)
+
+
+async def _categorize_conversation(
+    categorization: LangfuseSpan, conversation_id: str, user_id: int, first_message: str
+) -> None:
+    content_parts: list[str] = []
+    async for chunk in _traced_openrouter_client("classify-conversation").create_chat_completion(
+        _categorization_messages(first_message)
+    ):
+        if chunk.delta_content:
+            content_parts.append(chunk.delta_content)
+
+    try:
+        parsed = json.loads("".join(content_parts))
+    except json.JSONDecodeError:
+        parsed = None
+
+    title = parsed.get("title") if isinstance(parsed, dict) else None
+    icon = parsed.get("icon") if isinstance(parsed, dict) else None
+    if (
+        not isinstance(title, str)
+        or not title.strip()
+        or not isinstance(icon, str)
+        or icon not in CATEGORY_ICONS
+    ):
+        # Expected-possible LLM-formatting miss, not a bug -- log and
+        # walk away. The conversation keeps its default title/no icon.
+        logger.warning(
+            "categorize_conversation_task got an unusable response for conversation %s: %r",
+            conversation_id,
+            parsed,
+        )
+        categorization.update(level="WARNING", status_message="Unusable classification")
+        return
+    title = title.strip()
+    categorization.update(output={"title": title, "icon": icon})
+
+    async with session_scope() as session:
+        await get_conversation_repository(session).update_category(
+            UUID(conversation_id), title, icon
+        )
+        await session.commit()
+
+    await redis_client.xadd(
+        user_events_key(user_id),
+        serialize_conversation_categorized_event(
+            ConversationCategorizedEvent(conversation_id=conversation_id, title=title, icon=icon)
+        ),
+        maxlen=USER_EVENTS_STREAM_MAXLEN,
+    )

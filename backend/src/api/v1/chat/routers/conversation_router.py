@@ -106,7 +106,11 @@ def _to_message_dto(message: ChatMessage) -> ConversationMessageDto:
     parts: list[MessagePart] = [_widget_to_part(widget) for widget in message.widgets]
     parts.append(TextPart(content=message.content))
     return ConversationMessageDto(
-        role=message.role, parts=parts, created_at=message.created_at, metadata=message.metadata
+        id=message.id,
+        role=message.role,
+        parts=parts,
+        created_at=message.created_at,
+        metadata=message.metadata,
     )
 
 

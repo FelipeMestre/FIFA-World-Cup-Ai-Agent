@@ -14,12 +14,14 @@ import type { ChatMessage, EntityRef } from "@/features/chat/types";
  * for why they're not part of this one.
  */
 export function HomeThread({
+  conversationId,
   messages,
   openEntity,
   onOpenEntity,
   onRegenerate,
   children,
 }: {
+  conversationId: string | null;
   messages: ChatMessage[];
   openEntity: EntityRef | null;
   onOpenEntity: (ref: EntityRef, sourceMessageId: string) => void;
@@ -37,6 +39,7 @@ export function HomeThread({
     <div className="mx-auto flex w-full min-w-0 max-w-[760px] grow flex-col self-center px-4 py-10 md:px-6">
       {children}
       <MessageList
+        conversationId={conversationId}
         messages={messages}
         openEntity={openEntity}
         onOpenEntity={onOpenEntity}

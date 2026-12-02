@@ -124,6 +124,24 @@ class _SqlAlchemyChatMessageRepository:
         )
         return [_to_domain(row) for row in result.scalars().all()]
 
+    async def is_owned_user_message(
+        self, message_id: int, conversation_id: UUID, user_id: int
+    ) -> bool:
+        """True only for a `user` message of this conversation, owned by
+        `user_id` -- one answer for every mismatch, so callers never leak
+        which part did not match."""
+        result = await self._session.execute(
+            select(ChatMessageSchema.id)
+            .join(ConversationSchema, ConversationSchema.id == ChatMessageSchema.conversation_id)
+            .where(
+                ChatMessageSchema.id == message_id,
+                ChatMessageSchema.conversation_id == conversation_id,
+                ChatMessageSchema.role == SchemaRole.USER,
+                ConversationSchema.user_id == user_id,
+            )
+        )
+        return result.scalar_one_or_none() is not None
+
     async def list_prompt_turns(self, conversation_id: UUID) -> list[Message]:
         """Role and content only, in `sequence` order -- no widgets (never
         loaded), metadata, or ownership join. Ownership is the caller's

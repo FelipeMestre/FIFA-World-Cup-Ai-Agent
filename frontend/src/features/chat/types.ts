@@ -349,6 +349,12 @@ export interface ConversationSummary {
 
 export interface ChatMessage {
   id: string;
+  /**
+   * The persisted `chat_message` row id, once the backend has confirmed it
+   * (replay, send ack or the live `user_message` event). Absent on drafts.
+   * Feedback scores are keyed by the turn's user-message `serverId`.
+   */
+  serverId?: number;
   role: ChatRole;
   parts: MessagePart[];
   /** The model's reasoning trace, appended incrementally from `reasoning_delta` events. */

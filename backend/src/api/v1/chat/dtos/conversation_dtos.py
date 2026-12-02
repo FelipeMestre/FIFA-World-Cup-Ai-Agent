@@ -33,8 +33,11 @@ class UpdateConversationTitleRequest(BaseModel):
 class ConversationMessageDto(BaseModel):
     """One `ChatMessage` replayed for `GET /conversations/{id}/messages`.
     `parts` mirrors the shape the SSE `message_done` event's `parts` already
-    carries, for rendering consistency between a live turn and a reload."""
+    carries, for rendering consistency between a live turn and a reload.
+    `id` is the `chat_message` row id; a user message's id identifies its
+    turn for `POST .../messages/{message_id}/feedback`."""
 
+    id: int
     role: Literal["user", "assistant"]
     parts: list[MessagePart]
     created_at: datetime

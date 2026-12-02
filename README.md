@@ -170,6 +170,23 @@ The repository records some of its own reasoning in `[creation_blog.md](creation
 
 
 
+### LLM tracing with Langfuse
+
+**Why telemetry matters here.** An LLM answer can't be checked with logs alone: it is non-deterministic, and when it goes wrong the cause is usually in what the model saw, not in a stack trace. Maybe a tool returned empty data, the model skipped a tool, or it reasoned its way to an invented number. Telemetry records each turn step by step, so a bad answer can be traced back to the step that caused it.
+
+**What Langfuse is used for:**
+- **Debugging:** open any turn and see the messages sent, the reasoning, every tool call with its arguments and result, and the final reply.
+- **Cost and latency:** token usage and time per model call, per conversation and per user.
+- **Quality signals:** user feedback (thumbs, regenerate, copy) lands as scores on the exact turn it refers to. Filtering by 👎 gives the answers worth reviewing.
+- **Conversations:** turns are grouped into sessions, one per conversation, so a whole chat can be replayed in order.
+
+- **Decision:** the worker traces every LLM call with the Langfuse Python SDK (`backend/src/infra/langfuse/`). The adapters wrap the OpenRouter client and the tool registry, so the domain layer does not change and tracing stays provider-agnostic.
+- **Trace shape:** each chat turn is one trace. The root `agent` observation is `answer-chat-message`; its input is the user's message and its output is the reply. Under it sits one `generate-chat-reply` generation per model call, holding the messages sent, the served model, reasoning, requested tool calls and token usage. Tool calls are `tool` observations named after the tool. Conversation categorization is its own `categorize-conversation` trace. Every trace carries `session_id` (the conversation id) and `user_id`.
+- **User feedback scores:** `POST /api/v1/conversations/{id}/messages/{message_id}/feedback` (`message_id` is the user message that started the turn) records a `BOOLEAN` score on that turn's trace: `answer_rating` (thumbs up 1 / down 0, optional comment), and `answer_regenerated`, `answer_copied` and `widget_details_opened` (always 1). The trace id is derived from the user message id (`chat_turn_trace_id`), so the API can score a trace the worker wrote without storing it. Each score has a stable id per signal and trace, so repeating an action updates the score instead of adding one.
+- **Configuration:** set `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL` on the worker and on the API (the API sends the feedback scores). Without keys, tracing and scores are off. Traces are tagged with `ENVIRONMENT`, and both processes flush buffered data on shutdown.
+
+
+
 ### Tournament data plus real Transfermarkt data with audited links
 
 - **Decision:** the tournament dataset is loaded from CSVs (git-ignored `data/FIFA-World-Cup-2026-Dataset`, via the admin ingestion API or a seed script). Real Transfermarkt tables are synced separately. `player_identity_link` connects the two ID spaces.
