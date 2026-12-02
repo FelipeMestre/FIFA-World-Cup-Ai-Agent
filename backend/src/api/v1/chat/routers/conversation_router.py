@@ -1,5 +1,4 @@
 import json
-from collections.abc import AsyncIterator
 from typing import Annotated
 from uuid import UUID
 
@@ -19,6 +18,7 @@ from src.api.v1.chat.dtos.conversation_dtos import (
     UpdateConversationTitleRequest,
 )
 from src.api.v1.chat.services.chat_service_factory import build_chat_service
+from src.api.v1.chat.services.sse_stream import sse_frames
 from src.api.v1.chat.sse import client_message
 from src.domain.chat.exceptions.chat_exceptions import (
     TURN_ALREADY_IN_PROGRESS_DETAIL,
@@ -297,40 +297,9 @@ async def get_conversation_messages(
     )
 
 
-# Same blocking window the old live socket's `_pump` used -- long enough to
-# avoid busy-polling Redis, short enough that a disconnect (checked once per
-# iteration) or a keep-alive comment is never more than ~1s late.
-_READ_BLOCK_MS = 1_000
-
-# ~15 consecutive empty `XREAD` polls (~15s at `_READ_BLOCK_MS`) before a
-# keep-alive comment is sent -- purely an infra-correctness concern: a
-# reverse proxy or load balancer sitting between the client and this
-# response can decide an idle connection is dead and close it.
-_KEEPALIVE_EMPTY_POLLS = 15
-
-
-async def _conversation_events(
-    request: Request, turn_key: str, turn_cursor: str
-) -> AsyncIterator[str]:
-    empty_polls = 0
-    while True:
-        if await request.is_disconnected():
-            return
-
-        response = await redis_client.xread({turn_key: turn_cursor}, block=_READ_BLOCK_MS)
-        if not response:
-            empty_polls += 1
-            if empty_polls >= _KEEPALIVE_EMPTY_POLLS:
-                yield ": keep-alive\n\n"
-                empty_polls = 0
-            continue
-        empty_polls = 0
-
-        for _stream_name, entries in response:
-            for entry_id, fields in entries:
-                turn_cursor = entry_id
-                data = client_message(entry_id, fields["event_type"], json.loads(fields["payload"]))
-                yield f"id: {turn_cursor}\nevent: turn\ndata: {json.dumps(data)}\n\n"
+def _turn_frame(entry_id: str, fields: dict) -> str:
+    data = client_message(entry_id, fields["event_type"], json.loads(fields["payload"]))
+    return f"id: {entry_id}\nevent: turn\ndata: {json.dumps(data)}\n\n"
 
 
 @router.get(
@@ -365,7 +334,7 @@ async def stream_conversation_events(
         turn_cursor = await resume_turn_cursor(str(conversation_id))
 
     return StreamingResponse(
-        _conversation_events(request, turn_key, turn_cursor),
+        sse_frames(request, turn_key, turn_cursor, _turn_frame),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",
