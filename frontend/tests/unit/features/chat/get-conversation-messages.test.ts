@@ -43,4 +43,17 @@ describe("parseConversationReplay", () => {
 
     expect(replay.messages).toHaveLength(0);
   });
+
+  it("keeps each message's database id as serverId", () => {
+    const replay = parseConversationReplay({
+      conversation_id: CONVERSATION_ID,
+      title: "A conversation",
+      messages: [
+        { id: 41, role: "user", parts: [{ type: "text", content: "Hi" }], created_at: "now" },
+      ],
+    });
+
+    expect(replay.messages[0]?.serverId).toBe(41);
+    expect(replay.messages[0]?.id).toBe(`${CONVERSATION_ID}:0`);
+  });
 });

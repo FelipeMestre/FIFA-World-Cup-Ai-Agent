@@ -6,6 +6,7 @@ import {
   applyLiveEvent,
   isTerminalLiveEvent,
   markLastAssistantErrored,
+  withServerId,
 } from "@/features/chat/apply-live-event";
 import {
   connectConversationEvents,
@@ -270,8 +271,9 @@ export function useChatThread({
       // nothing is missed by opening it slightly later.
       if (!didMintConversation) ensureEvents(activeConversationId);
 
+      let ack: Awaited<ReturnType<typeof sendMessage>>;
       try {
-        await sendMessage(
+        ack = await sendMessage(
           activeConversationId,
           text,
           context ? { matchId: context.matchId } : undefined,
@@ -286,6 +288,10 @@ export function useChatThread({
         setMessages((prev) => markLastAssistantErrored(prev, detail));
         setIsSending(false);
         return;
+      }
+
+      if (conversationIdRef.current === activeConversationId) {
+        setMessages((prev) => withServerId(prev, userMessage, ack.messageId));
       }
 
       if (didMintConversation && conversationIdRef.current === activeConversationId) {

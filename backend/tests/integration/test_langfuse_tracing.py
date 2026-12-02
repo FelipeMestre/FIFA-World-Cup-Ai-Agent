@@ -20,6 +20,7 @@ from src.domain.chat.services.tool_call_executor import ToolCallExecutor, TurnRe
 from src.domain.chat.tools.registry import STATIC_TOOL_REGISTRY
 from src.infra.langfuse.tracing import (
     TracedOpenRouterClient,
+    chat_turn_trace_id,
     trace_chat_turn,
     trace_tool_registry,
 )
@@ -27,6 +28,7 @@ from src.infra.openrouter.exceptions import OpenRouterRequestFailed
 from src.infra.openrouter.schemas import ChatCompletionChunk, ToolCall
 
 MODEL = "anthropic/claude-haiku-5.5"
+USER_MESSAGE_ID = 42
 TOOLS = [tool.json_schema for tool in STATIC_TOOL_REGISTRY.values()]
 
 
@@ -110,7 +112,11 @@ async def _run_turn(langfuse: Langfuse, client: object) -> str:
     )
     messages = [{"role": "user", "content": "What time is it?"}]
     with trace_chat_turn(
-        langfuse, conversation_id="conv-1", user_id=7, user_message="What time is it?"
+        langfuse,
+        conversation_id="conv-1",
+        user_id=7,
+        user_message="What time is it?",
+        user_message_id=USER_MESSAGE_ID,
     ) as turn:
         async for event in executor.run(messages, TOOLS):
             if isinstance(event, TurnResolvedEvent):
@@ -124,8 +130,10 @@ async def test_chat_turn_nests_each_generation_and_tool_under_one_agent_root(
     await _run_turn(langfuse, _ScriptedClient([_tool_call_turn(), _final_answer_turn()]))
 
     spans = _spans(langfuse, exporter)
-    root = next(span for span in spans if span.parent is None)
-    children = [span for span in spans if span.parent is not None]
+    # The deterministic trace id gives the root a synthetic parent, so Langfuse
+    # flags it explicitly as the trace root instead.
+    root = next(span for span in spans if span.attributes.get("langfuse.internal.as_root"))
+    children = [span for span in spans if span is not root]
 
     assert root.name == "answer-chat-message"
     assert root.attributes["langfuse.observation.type"] == "agent"
@@ -145,6 +153,19 @@ async def test_chat_turn_nests_each_generation_and_tool_under_one_agent_root(
     for span in spans:
         assert span.attributes["session.id"] == "conv-1"
         assert span.attributes["user.id"] == "7"
+
+
+async def test_chat_turn_trace_id_is_derived_from_the_user_message_id(
+    langfuse: Langfuse, exporter: InMemorySpanExporter
+) -> None:
+    await _run_turn(langfuse, _ScriptedClient([_tool_call_turn(), _final_answer_turn()]))
+
+    spans = _spans(langfuse, exporter)
+
+    expected = chat_turn_trace_id(USER_MESSAGE_ID)
+    assert expected == Langfuse.create_trace_id(seed=f"chat-turn:{USER_MESSAGE_ID}")
+    assert {format(span.context.trace_id, "032x") for span in spans} == {expected}
+    assert chat_turn_trace_id(USER_MESSAGE_ID + 1) != expected
 
 
 async def test_generation_records_model_messages_tool_calls_and_thinking(

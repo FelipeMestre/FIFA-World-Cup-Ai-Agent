@@ -3,7 +3,8 @@
 One trace per unit of work, following Langfuse's trace best practices:
 
 - `trace_chat_turn` opens the root `agent` observation of one chat turn
-  (input: the user's message, output: the assistant's reply) and propagates
+  (input: the user's message, output: the assistant's reply) on a trace id
+  derived from the user message id (`chat_turn_trace_id`), and propagates
   `session_id` (the conversation id) and `user_id` to every observation.
 - `TracedOpenRouterClient` wraps any `OpenRouterClientInterface` and records
   each model invocation as its own `generation`: the messages sent, the
@@ -34,6 +35,12 @@ CHAT_TURN_OBSERVATION = "answer-chat-message"
 CATEGORIZATION_OBSERVATION = "categorize-conversation"
 
 
+def chat_turn_trace_id(user_message_id: int) -> str:
+    """Deterministic trace id of the chat turn started by this user message, so
+    feedback recorded later from the API lands on the worker's trace."""
+    return Langfuse.create_trace_id(seed=f"chat-turn:{user_message_id}")
+
+
 @contextmanager
 def trace_chat_turn(
     langfuse: Langfuse,
@@ -41,7 +48,7 @@ def trace_chat_turn(
     conversation_id: str,
     user_id: int,
     user_message: str,
-    user_message_id: int | None = None,
+    user_message_id: int,
 ) -> Iterator[LangfuseAgent]:
     """Root observation of one chat turn. Set its output to the final reply."""
     with (
@@ -49,7 +56,8 @@ def trace_chat_turn(
             as_type="agent",
             name=CHAT_TURN_OBSERVATION,
             input=user_message,
-            metadata={"user_message_id": str(user_message_id)} if user_message_id else None,
+            metadata={"user_message_id": str(user_message_id)},
+            trace_context={"trace_id": chat_turn_trace_id(user_message_id)},
         ) as turn,
         propagate_attributes(
             user_id=str(user_id), session_id=conversation_id, trace_name=CHAT_TURN_OBSERVATION

@@ -6,6 +6,8 @@ import type { RawMessagePart } from "@/features/chat/schemas/message-part.schema
 import type { ChatMessage } from "@/features/chat/types";
 
 const replayMessageSchema = z.object({
+  // Optional so an older backend without the field still replays.
+  id: z.number().optional(),
   role: z.enum(["user", "assistant"]),
   parts: z.array(z.unknown()),
   created_at: z.string(),
@@ -33,6 +35,7 @@ export function parseConversationReplay(payload: unknown): ConversationReplay {
   const parsed = replaySchema.parse(payload);
   const messages: ChatMessage[] = parsed.messages.map((message, index) => ({
     id: `${parsed.conversation_id}:${index}`,
+    serverId: message.id,
     role: message.role,
     parts: parseMessageParts(message.parts as RawMessagePart[]),
     metadata: message.metadata?.match_selector

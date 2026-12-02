@@ -13,7 +13,16 @@ import {
   UserBubble,
 } from "@/features/chat/components/chat-bubble";
 import { MessagePartView } from "@/features/chat/components/message-part-renderer";
+import {
+  recordAnswerFeedback,
+  type AnswerFeedbackOptions,
+  type AnswerFeedbackSignal,
+} from "@/features/chat/api/record-answer-feedback";
 import type { ChatMessage, EntityRef } from "@/features/chat/types";
+
+function isSameEntity(a: EntityRef | null, b: EntityRef): boolean {
+  return a?.type === b.type && a.id === b.id;
+}
 
 interface Turn {
   id: string;
@@ -60,11 +69,14 @@ function textOf(message: ChatMessage | undefined): string {
 const STICK_TO_BOTTOM_THRESHOLD_PX = 48;
 
 export function MessageList({
+  conversationId,
   messages,
   openEntity,
   onOpenEntity,
   onRegenerate,
 }: {
+  /** Null until the first send mints one; feedback is skipped while null. */
+  conversationId: string | null;
   messages: ChatMessage[];
   openEntity: EntityRef | null;
   onOpenEntity: (ref: EntityRef, sourceMessageId: string) => void;
@@ -111,6 +123,12 @@ export function MessageList({
       {groupIntoTurns(messages).map((turn) => {
         const answer = turn.answer;
         const questionText = textOf(turn.question);
+        const questionServerId = turn.question?.serverId;
+        // Fire-and-forget; skipped until the user message's server id is known.
+        const recordFeedback = (signal: AnswerFeedbackSignal, options?: AnswerFeedbackOptions) => {
+          if (!conversationId || questionServerId === undefined) return;
+          void recordAnswerFeedback(conversationId, questionServerId, signal, options);
+        };
 
         return (
           <div key={turn.id} className="flex flex-col gap-5">
@@ -147,7 +165,10 @@ export function MessageList({
                           key={`${answer.id}-${index}`}
                           part={part}
                           openEntity={openEntity}
-                          onOpenEntity={(ref) => onOpenEntity(ref, answer.id)}
+                          onOpenEntity={(ref) => {
+                            if (!isSameEntity(openEntity, ref)) recordFeedback("widget_details_opened");
+                            onOpenEntity(ref, answer.id);
+                          }}
                         />
                       ))}
                       {answer.clarification ? (
@@ -158,8 +179,15 @@ export function MessageList({
                           answerText={textOf(answer)}
                           onRegenerate={
                             onRegenerate && questionText
-                              ? () => onRegenerate(questionText)
+                              ? () => {
+                                  recordFeedback("answer_regenerated");
+                                  onRegenerate(questionText);
+                                }
                               : undefined
+                          }
+                          onCopied={() => recordFeedback("answer_copied")}
+                          onRate={(value, comment) =>
+                            recordFeedback("answer_rating", comment ? { value, comment } : { value })
                           }
                         />
                       ) : null}
