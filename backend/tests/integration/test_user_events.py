@@ -103,7 +103,7 @@ def _override_auth() -> AsyncGenerator[None]:
     app.dependency_overrides.clear()
 
 
-async def _read_frame(lines: AsyncIterator[str]) -> tuple[str, str, dict]:
+async def _read_raw_frame(lines: AsyncIterator[str]) -> tuple[str, str, dict]:
     """Reads one SSE frame (`id:`, `event:`, `data:`, blank line) off an
     `httpx.Response.aiter_lines()` iterator and returns `(id, event, data)`
     with `data` parsed from JSON.
@@ -121,6 +121,14 @@ async def _read_frame(lines: AsyncIterator[str]) -> tuple[str, str, dict]:
         event_line.removeprefix("event: "),
         json.loads(data_line.removeprefix("data: ")),
     )
+
+
+async def _read_frame(lines: AsyncIterator[str]) -> tuple[str, str, dict]:
+    """The next event frame, skipping the `cursor` frame every stream opens with."""
+    while True:
+        entry_id, event_name, data = await _read_raw_frame(lines)
+        if event_name != "cursor":
+            return entry_id, event_name, data
 
 
 @pytest.mark.asyncio
@@ -155,6 +163,57 @@ async def test_user_events_delivers_a_pre_seeded_conversation_created_entry(
         "title": "New conversation",
         "created_at": "2026-09-24T12:00:00+00:00",
     }
+
+
+@pytest.mark.asyncio
+async def test_user_events_opens_with_a_resume_cursor_before_any_event(
+    sse_client: AsyncClient,
+) -> None:
+    """The browser closes this stream while its tab is hidden. A tab hidden
+    before any event arrived must still resume from where its stream started,
+    not from the stream's tail at reopen time -- otherwise an event sent while
+    it was hidden (another tab creating a conversation) is skipped."""
+    existing_id = await redis_client.xadd(
+        user_events_key(_USER_ID),
+        serialize_conversation_created_event(
+            ConversationCreatedEvent(
+                conversation_id="33333333-3333-3333-3333-333333333333",
+                title="Before the tab opened",
+                created_at="2026-09-24T12:00:00+00:00",
+            )
+        ),
+    )
+
+    async with sse_client.stream(
+        "GET", "/users/events", headers={"Authorization": "Bearer test-token"}
+    ) as response:
+        assert response.status_code == 200
+        cursor_id, cursor_event, _ = await asyncio.wait_for(
+            _read_raw_frame(response.aiter_lines()), timeout=5
+        )
+
+    await redis_client.xadd(
+        user_events_key(_USER_ID),
+        serialize_conversation_created_event(
+            ConversationCreatedEvent(
+                conversation_id="44444444-4444-4444-4444-444444444444",
+                title="Created while the tab was hidden",
+                created_at="2026-09-24T12:05:00+00:00",
+            )
+        ),
+    )
+    async with sse_client.stream(
+        "GET",
+        "/users/events",
+        headers={"Authorization": "Bearer test-token", "Last-Event-ID": cursor_id},
+    ) as response:
+        _entry_id, event_name, data = await asyncio.wait_for(
+            _read_frame(response.aiter_lines()), timeout=5
+        )
+
+    assert (cursor_event, cursor_id) == ("cursor", existing_id)
+    assert event_name == "conversation_created"
+    assert data["conversation_id"] == "44444444-4444-4444-4444-444444444444"
 
 
 @pytest.mark.asyncio

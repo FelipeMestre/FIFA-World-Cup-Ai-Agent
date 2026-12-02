@@ -11,8 +11,11 @@ Everything runs on free plans, with nothing left running while the app is idle:
 | Redis (chat cache, SSE event streams) | Upstash | 500K commands/month |
 | LLM | OpenRouter `openrouter/free` | 50 requests/day (1,000/day after a one-time $10 credit purchase) |
 
-Local development and `docker compose` are unchanged: they keep the Arq worker
-(`TASK_QUEUE_BACKEND=arq`, the default). `render.yaml` still works as before.
+Local development and `docker compose` keep the Arq worker (`TASK_QUEUE_BACKEND=arq`, the
+default), and `render.yaml` still works as before. The backend now imports the `vercel-queue`
+package in every mode, so after pulling this change rebuild the images
+(`docker compose build backend worker`) or reinstall a local venv
+(`pip install -r backend/requirements.txt`). Without that, the backend fails at import.
 
 ## Why the deploy looks like this
 
@@ -27,7 +30,8 @@ Local development and `docker compose` are unchanged: they keep the Arq worker
 - **Cheap idle connections.** Each SSE `XREAD` blocks 15s (one Redis command per 15s per
   open stream), each response ends after 270s so `EventSource` resumes with `Last-Event-ID`
   instead of the function timing out, and the browser closes both streams while the tab is
-  hidden.
+  hidden. Every stream opens with a `cursor` event carrying its starting id, so a reopened or
+  reconnected stream resumes from there instead of skipping what happened in between.
 
 ## 1. Create the free services
 

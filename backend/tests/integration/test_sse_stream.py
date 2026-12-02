@@ -43,11 +43,30 @@ def test_a_full_blocking_read_still_ends_inside_the_vercel_duration_limit() -> N
     assert sse_stream.READ_BLOCK_MS >= 15_000
 
 
+async def test_stream_opens_with_its_starting_cursor(stream_key: str) -> None:
+    """Even a stream that never delivers an entry gives the client an id to
+    resume from, so a reconnect (the tab coming back from hidden, or the
+    270s rollover) does not restart at the tail and skip what happened in
+    between."""
+    frames = sse_stream.sse_frames(_ConnectedRequest(), stream_key, "1712-3", _frame)
+
+    first = await asyncio.wait_for(anext(frames), timeout=2)
+    await frames.aclose()
+
+    assert first == "id: 1712-3\nevent: cursor\ndata: {}\n\n"
+
+
+def test_a_non_concrete_starting_cursor_is_refused(stream_key: str) -> None:
+    with pytest.raises(ValueError):
+        sse_stream.sse_frames(_ConnectedRequest(), stream_key, "$", _frame)
+
+
 async def test_every_idle_read_sends_a_keep_alive(
     monkeypatch: pytest.MonkeyPatch, stream_key: str
 ) -> None:
     monkeypatch.setattr(sse_stream, "READ_BLOCK_MS", 10)
-    frames = sse_stream.sse_frames(_ConnectedRequest(), stream_key, "$", _frame)
+    frames = sse_stream.sse_frames(_ConnectedRequest(), stream_key, "0-0", _frame)
+    await asyncio.wait_for(anext(frames), timeout=2)  # the opening cursor frame
 
     first = await asyncio.wait_for(anext(frames), timeout=2)
     second = await asyncio.wait_for(anext(frames), timeout=2)
@@ -61,10 +80,11 @@ async def test_entries_are_framed_in_order_from_the_cursor(stream_key: str) -> N
     second_id = await redis_client.xadd(stream_key, {"payload": json.dumps("two")})
     frames = sse_stream.sse_frames(_ConnectedRequest(), stream_key, "0-0", _frame)
 
-    received = [await asyncio.wait_for(anext(frames), timeout=2) for _ in range(2)]
+    received = [await asyncio.wait_for(anext(frames), timeout=2) for _ in range(3)]
     await frames.aclose()
 
     assert received == [
+        "id: 0-0\nevent: cursor\ndata: {}\n\n",
         f'id: {first_id}\ndata: "one"\n\n',
         f'id: {second_id}\ndata: "two"\n\n',
     ]
@@ -79,9 +99,10 @@ async def test_stream_ends_once_its_lifetime_is_spent(
     async def drain() -> list[str]:
         return [
             frame
-            async for frame in sse_stream.sse_frames(_ConnectedRequest(), stream_key, "$", _frame)
+            async for frame in sse_stream.sse_frames(_ConnectedRequest(), stream_key, "0-0", _frame)
         ]
 
     frames = await asyncio.wait_for(drain(), timeout=2)
 
-    assert frames and set(frames) == {sse_stream.KEEP_ALIVE_FRAME}
+    assert frames[0].startswith("id: 0-0\nevent: cursor")
+    assert frames[1:] and set(frames[1:]) == {sse_stream.KEEP_ALIVE_FRAME}

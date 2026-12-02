@@ -90,7 +90,24 @@ describe("openPausableEventSource", () => {
     connection.close();
   });
 
-  it("reopens without a resume id when no frame was received yet", () => {
+  it("resumes from the stream's opening cursor before any data frame arrives", () => {
+    const received: string[] = [];
+    const connection = openPausableEventSource("/api/users/events", {
+      conversation_created: (message) => received.push(message.data),
+    });
+    FakeEventSource.instances[0].emit("cursor", "{}", "1700-0");
+
+    setVisibility("hidden");
+    setVisibility("visible");
+
+    expect(openSources().map((source) => source.url)).toEqual([
+      "/api/users/events?lastEventId=1700-0",
+    ]);
+    expect(received).toEqual([]);
+    connection.close();
+  });
+
+  it("reopens without a resume id when the stream never sent its cursor", () => {
     const connection = openPausableEventSource("/api/users/events", {});
 
     setVisibility("hidden");

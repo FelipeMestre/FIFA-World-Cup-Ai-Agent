@@ -1,3 +1,7 @@
+// Every backend stream opens with this frame, carrying the id to resume from
+// even before any data frame arrives (see the backend's `sse_stream.py`).
+const RESUME_CURSOR_EVENT = "cursor";
+
 export type FrameListeners = Record<string, (message: MessageEvent<string>) => void>;
 
 export interface PausableEventSource {
@@ -24,6 +28,9 @@ export function openPausableEventSource(
 
   const open = () => {
     source = new EventSource(lastEventId ? withLastEventId(url, lastEventId) : url);
+    source.addEventListener(RESUME_CURSOR_EVENT, (message: MessageEvent<string>) => {
+      if (message.lastEventId) lastEventId = message.lastEventId;
+    });
     for (const [eventName, listener] of Object.entries(listeners)) {
       source.addEventListener(eventName, (message: MessageEvent<string>) => {
         if (message.lastEventId) lastEventId = message.lastEventId;

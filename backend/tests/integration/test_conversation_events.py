@@ -167,7 +167,7 @@ async def _cleanup_user_events(user_id: int) -> None:
     await redis_client.delete(user_events_key(user_id))
 
 
-async def _read_frame(lines: AsyncIterator[str]) -> tuple[str, str, dict]:
+async def _read_raw_frame(lines: AsyncIterator[str]) -> tuple[str, str, dict]:
     """Reads one SSE frame (`id:`, `event:`, `data:`, blank line) off an
     `httpx.Response.aiter_lines()` iterator and returns `(id, event, data)`
     with `data` parsed from JSON.
@@ -185,6 +185,14 @@ async def _read_frame(lines: AsyncIterator[str]) -> tuple[str, str, dict]:
         event_line.removeprefix("event: "),
         json.loads(data_line.removeprefix("data: ")),
     )
+
+
+async def _read_frame(lines: AsyncIterator[str]) -> tuple[str, str, dict]:
+    """The next event frame, skipping the `cursor` frame every stream opens with."""
+    while True:
+        entry_id, event_name, data = await _read_raw_frame(lines)
+        if event_name != "cursor":
+            return entry_id, event_name, data
 
 
 @pytest.mark.asyncio
