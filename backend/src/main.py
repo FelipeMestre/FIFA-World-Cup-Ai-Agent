@@ -1,3 +1,6 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -6,6 +9,7 @@ from src.api.v1.admin.routers.ingestion_router import router as ingestion_router
 from src.api.v1.admin.routers.real_player_router import router as real_player_router
 from src.api.v1.auth.routers.auth_router import router as auth_router
 from src.api.v1.chat.routers.conversation_router import router as conversation_router
+from src.api.v1.chat.routers.feedback_router import router as feedback_router
 from src.api.v1.chat.routers.user_events_router import router as user_events_router
 from src.api.v1.matches.routers.match_router import router as match_router
 from src.api.v1.national_teams.routers.national_team_router import (
@@ -13,12 +17,14 @@ from src.api.v1.national_teams.routers.national_team_router import (
 )
 from src.api.v1.players.routers.player_router import router as player_router
 from src.config import app_settings
+from src.infra.langfuse.client import shutdown_langfuse
 
 SHOW_DOCS_IN = {"local", "staging"}
 
 API_V1_ROUTERS = (
     auth_router,
     conversation_router,
+    feedback_router,
     user_events_router,
     national_team_router,
     match_router,
@@ -29,8 +35,15 @@ API_V1_ROUTERS = (
 )
 
 
+@asynccontextmanager
+async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+    yield
+    # Feedback scores are queued and sent in the background: flush them on exit.
+    shutdown_langfuse()
+
+
 def create_app() -> FastAPI:
-    app_kwargs: dict = {"title": "World Cup AI Scout API"}
+    app_kwargs: dict = {"title": "World Cup AI Scout API", "lifespan": lifespan}
     if app_settings.ENVIRONMENT not in SHOW_DOCS_IN:
         app_kwargs["openapi_url"] = None
 

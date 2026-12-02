@@ -213,8 +213,10 @@ async def test_get_conversation_messages_returns_ordered_parts_including_a_widge
 
     async with SessionFactory() as session:
         chat_message_repo = _SqlAlchemyChatMessageRepository(session)
-        await chat_message_repo.append_message(conversation.id, "user", "How is Test Team doing?")
-        await chat_message_repo.append_message(
+        user_message = await chat_message_repo.append_message(
+            conversation.id, "user", "How is Test Team doing?"
+        )
+        assistant_message = await chat_message_repo.append_message(
             conversation.id,
             "assistant",
             "Here's how they did.",
@@ -232,6 +234,7 @@ async def test_get_conversation_messages_returns_ordered_parts_including_a_widge
     assert body["conversation_id"] == str(conversation.id)
     assert body["title"] == "Widget conversation"
     assert [m["role"] for m in body["messages"]] == ["user", "assistant"]
+    assert [m["id"] for m in body["messages"]] == [user_message.id, assistant_message.id]
     assert body["messages"][0]["parts"] == [{"type": "text", "content": "How is Test Team doing?"}]
     assert body["messages"][1]["parts"] == [
         {"type": "team_widget", "data": {"id": "1", "name": "Test Team"}},
