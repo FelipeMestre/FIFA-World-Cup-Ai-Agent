@@ -97,10 +97,19 @@ export function MessageList({
     );
     if (!container) return;
 
+    // Only an upward scroll means the user left the bottom: growing content
+    // (and the browser's scroll anchoring) also fires scroll events while the
+    // view is far from the new bottom, and those must not stop the follow.
+    let lastScrollTop = container.scrollTop;
     const handleScroll = () => {
       const distanceFromBottom =
         container.scrollHeight - container.scrollTop - container.clientHeight;
-      stickToBottomRef.current = distanceFromBottom <= STICK_TO_BOTTOM_THRESHOLD_PX;
+      if (distanceFromBottom <= STICK_TO_BOTTOM_THRESHOLD_PX) {
+        stickToBottomRef.current = true;
+      } else if (container.scrollTop < lastScrollTop) {
+        stickToBottomRef.current = false;
+      }
+      lastScrollTop = container.scrollTop;
     };
 
     container.addEventListener("scroll", handleScroll, { passive: true });
@@ -118,8 +127,22 @@ export function MessageList({
     bottomRef.current?.scrollIntoView({ block: "end" });
   }, [messages]);
 
+  // The answer also grows *between* message updates -- paced text reveal,
+  // word fade-ins and card entrances -- so follow the list's real height too.
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || typeof ResizeObserver === "undefined") return;
+
+    const observer = new ResizeObserver(() => {
+      if (stickToBottomRef.current) bottomRef.current?.scrollIntoView({ block: "end" });
+    });
+    observer.observe(list);
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <div className="flex w-full flex-col gap-9">
+    <div ref={listRef} className="flex w-full flex-col gap-9">
       {groupIntoTurns(messages).map((turn) => {
         const answer = turn.answer;
         const questionText = textOf(turn.question);
