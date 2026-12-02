@@ -2,13 +2,16 @@
 
 World Cup AI Scout is a chat application that answers questions about the FIFA World Cup 2026 using tournament data. A user asks about a team, a match or a player, or asks for a comparison. An LLM decides which analytics tools to call. The tools query Postgres, and the answer streams back to the browser as text plus structured widgets (team, match, player and comparison cards). The data of players is enriched with a Transfermarkt dataset that allows more detailed information of each player statistics, transfers, values, position and more.
 
-The system has five runtime pieces: a **Next.js** frontend, a **FastAPI** backend, an **Arq worker**, **Postgres** and **Redis**. External calls go to **OpenRouter** (LLM) and a **Transfermarkt CSV source** (real-world enrichment data).
+The system is built to run on **Vercel**, on free or near-free plans, with nothing running while nobody uses it. Production has six pieces: a **Next.js** frontend and a **FastAPI** backend (two Vercel projects), **Vercel Queues** subscriber functions that generate chat replies in the background, **Neon** Postgres, **Upstash** Redis, and **OpenRouter** for the LLM. Locally, `docker compose` runs the same code with a long-running **Arq worker** in place of Vercel Queues, plus local Postgres and Redis. The Arq worker also runs the data ingestion jobs, which are too long for a serverless function. A **Transfermarkt CSV source** provides real-world enrichment data.
+
+Live: https://football-data-agent.vercel.app. Deploy guide: [`docs/deploy-vercel.md`](docs/deploy-vercel.md).
 
 - [Architecture at a glance](#architecture-at-a-glance)
 - [Components](#components)
 - [How components communicate](#how-components-communicate)
 - [Why this architecture](#why-this-architecture)
 - [Key flows](#key-flows)
+- [Deploying to Vercel](#deploying-to-vercel)
 - [Running locally](#running-locally)
 - [Repository layout](#repository-layout)
 
@@ -16,61 +19,63 @@ The system has five runtime pieces: a **Next.js** frontend, a **FastAPI** backen
 
 ## Architecture at a glance
 
+Production on Vercel:
+
 ```mermaid
 flowchart LR
     Browser["Browser"]
-    Next["Next.js 16 frontend<br/>pages + Route Handlers"]
-    API["FastAPI backend<br/>api / domain / infra"]
-    Worker["Arq worker"]
-    PG[("Postgres 16")]
-    RD[("Redis 7")]
+    Next["Next.js 16 frontend<br/>Vercel project: football-data-agent"]
+    API["FastAPI backend<br/>Vercel project: football-data-agent-api"]
+    Queue["Vercel Queues<br/>topics: chat-reply, categorize-conversation"]
+    Sub["Queue subscriber functions<br/>run the chat tasks"]
+    PG[("Neon Postgres")]
+    RD[("Upstash Redis")]
     OR["OpenRouter<br/>LLM gateway"]
-    TM["Transfermarkt CSV source"]
 
     Browser -->|"HTTPS: pages, JSON, SSE"| Next
-    Next -->|"HTTP + JSON, multipart, SSE<br/>Bearer JWT"| API
+    Next -->|"HTTP + JSON, SSE<br/>Bearer JWT"| API
+    API -->|"publish job"| Queue
+    Queue -->|"push: invokes per message"| Sub
     API -->|"asyncpg: SQL"| PG
-    API -->|"Redis protocol: Streams, cache, flags, queue"| RD
-    Worker -->|"Redis protocol: job pull, Stream writes"| RD
-    Worker -->|"asyncpg: SQL"| PG
-    Worker -->|"HTTPS: OpenAI-compatible, streamed"| OR
-    Worker -->|"HTTPS: gzip CSV download"| TM
+    API -->|"Redis protocol: Streams, cache, flags"| RD
+    Sub -->|"Redis protocol: Stream writes"| RD
+    Sub -->|"asyncpg: SQL"| PG
+    Sub -->|"HTTPS: OpenAI-compatible, streamed"| OR
 ```
 
+**Local mode.** `docker compose` swaps Vercel Queues for an **Arq worker**; the rest is the same code. `TASK_QUEUE_BACKEND` (`arq` locally, `vercel` in production) picks the mode.
 
+**Replies run apart from the request.** The backend saves the message, queues a job and returns at once; a separate function writes the reply. Closing the tab never interrupts it.
 
-The purpose of this architecture is to give the chat reliability (never loose a message) and scalability (the capacity of safely handling the amount of work the system can take). The main concept is that the processing of messages is abstracted from the fastAPI backend, and it takes place in the Arq Worker. To store the messages of the conversation, the system uses postgres as an append only log, source of the truth, a derived representation of this data is stored in Redis, so the chat state is not stored in the backend, and it is in a fast access memory. 
+**Nothing runs while idle.** Vercel invokes a subscriber function only when a message arrives on the queue. No polling, no always-on process.
 
-Arq is a queue of jobs, that will allow the backend to communicate with the worker. To process messages, the worker reads jobs with the message and the conversationId as payloads. It loads the conversation context from redis (or postgres on a miss), and reconstructs the context, appends the new message and sends it to the LLM gateway. As the events arrive, the worker processes them, there is the tool loop, the processing of incoming deltas, the consolidation of the message in postgres after it has finished. 
+**Postgres is the truth, Redis is the fast copy.** Conversations live in Postgres; Redis holds the prompt cache, in-progress flags and event streams. No chat state lives in the backend process.
 
-The mechanism of re-connecting to a conversation is to bring the messages from the database. And if there is a message beign stream for that conversation in redis, the frontend attaches to that stream. What is great about Redis stream is that the consumer can send a cursor, and the system sends him the messages after that cursor, so each consumer can go at its own pace. 
+**No message is ever lost.** A reply is either being written to a Redis Stream or already saved in Postgres. A reloaded page loads Postgres and reattaches to the Stream from a cursor, so every device resumes exactly where it stopped.
 
-This allows several devices consuming the same conversation with a safe re connection policy, and avoids loosing messages, because a message can either be in the redis memory beign streamed, or in the database, where it can be recovered from.
+**Scales both ways.** Every layer is stateless: Vercel runs as many instances as the traffic needs, and none when there is none.
 
-All the decoupling of the components, make each layer of the system horizontal scalable, by adding more FastAPI backend replicas, or more workers.
-
-Two rules shape the diagram:
-
-1. Long-running work (LLM replies, ingestion) runs in the worker. It reaches the browser through Redis Streams and the `ingestion_job` table, never through the request that started it.
+**Ingestion is the exception.** Hour-long data syncs don't fit a 300 s function, so they run on the local Arq worker against the production database.
 
 
 
 ## Components
 
 
-| Component                  | Problem it solves                                                                                                                                                  | Key tech                                                                | Where                                                       |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Frontend                   | Renders the chat, widgets, sidebar and admin screens. Keeps the session token out of browser JavaScript. Hides the backend URL from the browser.                   | Next.js 16 (App Router, `cacheComponents`), React, Tailwind, shadcn/ui  | `frontend/`                                                 |
-| Route Handlers (BFF proxy) | Server-side gateway between browser and backend. Reads the JWT from an httpOnly cookie and forwards it as a Bearer token.                                          | `proxyBackendJson`, `proxyBackendMultipart`, streaming SSE pass-through | `frontend/src/app/api/`, `frontend/src/lib/api/`            |
-| Auth gate                  | Redirects unauthenticated visitors to `/login` (presence check only; the backend verifies the JWT).                                                                | Next.js `proxy.ts`                                                      | `frontend/src/proxy.ts`                                     |
-| Backend API                | Validates requests, enforces auth and ownership, returns DTOs. Contains no long-running work.                                                                      | FastAPI, Pydantic v2, PyJWT                                             | `backend/src/api/v1/`                                       |
-| Domain layer               | Business rules and use cases: chat turn orchestration, the tool-calling loop, ingestion and identity matching. Independent of HTTP and of concrete infrastructure. | Plain Python models, services, exceptions                               | `backend/src/domain/`                                       |
-| Infrastructure layer       | One facade per external dependency, behind interfaces (`Protocol`). Concrete repositories are private and exposed only through DI providers.                       | SQLAlchemy 2 async, redis-py, httpx, Arq                                | `backend/src/infra/`                                        |
-| Arq worker                 | Runs work that must not block request handlers or die with a client connection: chat replies, conversation categorization, ingestion jobs.                         | Arq 0.28                                                                | `backend/src/infra/task_queue/`                             |
-| Postgres                   | Durable source of truth: tournament data, real-world enrichment data, chat history, job records.                                                                   | Postgres 16, asyncpg, Alembic                                           | `backend/src/infra/postgres/`, `backend/migrations/`        |
-| Redis                      | Job queue, per-turn coordination flags, event streams for realtime updates, and a prompt-history cache.                                                            | Redis 7                                                                 | `backend/src/infra/redis/`, `backend/src/infra/task_queue/` |
-| LLM gateway                | Provider-independent LLM access with tool calling, streamed reasoning, prompt caching and model fallback.                                                          | OpenRouter (OpenAI-compatible API)                                      | `backend/src/infra/openrouter/`                             |
-| Transfermarkt source       | Club-level player, valuation, transfer and season data that the tournament dataset lacks.                                                                          | httpx, gzip CSV                                                         | `backend/src/infra/transfermarkt/`                          |
+| Component | Problem it solves | Advantage | Key tech | Where |
+| --- | --- | --- | --- | --- |
+| Frontend | Renders the chat, widgets, sidebar and admin screens. Keeps the session token out of browser JavaScript and hides the backend URL from the browser. | One Vercel project with CDN delivery and functions for the Route Handlers. No server to run. | Next.js 16 (App Router, `cacheComponents`), React, Tailwind, shadcn/ui | `frontend/` |
+| Route Handlers (BFF proxy) | Server-side gateway between browser and backend. Reads the JWT from an httpOnly cookie and forwards it as a Bearer token. | The browser never holds the token, so stealing it from JavaScript is impossible. | `proxyBackendJson`, `proxyBackendMultipart`, streaming SSE pass-through | `frontend/src/app/api/`, `frontend/src/lib/api/` |
+| Auth gate | Redirects unauthenticated visitors to `/login` (presence check only; the backend verifies the JWT). | Unauthenticated users never load app pages. | Next.js `proxy.ts` | `frontend/src/proxy.ts` |
+| Backend API | Validates requests, enforces auth and ownership, returns DTOs. Contains no long-running work. | Runs as one Vercel Function (Fluid compute): scales with traffic, costs nothing idle, and waiting on I/O is not billed as CPU. | FastAPI, Pydantic v2, PyJWT | `backend/src/api/v1/` |
+| Domain layer | Business rules and use cases: chat turn orchestration, the tool-calling loop, ingestion and identity matching. Independent of HTTP and of concrete infrastructure. | The move to Vercel did not touch it: only the infrastructure adapters changed. | Plain Python models, services, exceptions | `backend/src/domain/` |
+| Infrastructure layer | One facade per external dependency, behind interfaces (`Protocol`). Concrete repositories are private and exposed only through DI providers. | Swapping Arq for Vercel Queues, or local Postgres for Neon, is a configuration change. | SQLAlchemy 2 async, redis-py, httpx, Arq, `vercel-queue` | `backend/src/infra/` |
+| Queue subscribers (production) | Generate chat replies and conversation titles outside the request, so a closed tab never interrupts a reply. | Vercel invokes them only when a message arrives: no polling, no always-on process, free up to 1M queue operations a month. | Vercel Queues (`vercel-queue`, push mode) | `backend/src/infra/task_queue/vercel_subscribers.py` |
+| Arq worker (local and ingestion) | Runs the same chat tasks in local development, and the ingestion jobs (CSV uploads, Transfermarkt sync, identity re-match) everywhere. | No time limit, so hour-long syncs fit. Runs on your machine against the production database. | Arq 0.28 | `backend/src/infra/task_queue/` |
+| Postgres | Durable source of truth: tournament data, real-world enrichment data, chat history, job records. | Neon in production: managed, scales to zero when idle, 1 GB on the free plan. | Postgres 16, asyncpg, Alembic | `backend/src/infra/postgres/`, `backend/migrations/` |
+| Redis | Per-turn coordination flags, event streams for realtime updates, a prompt-history cache, and the Arq queue locally. | Upstash in production: managed and billed per command, which suits this design because nothing polls it. | Redis 7 / Upstash | `backend/src/infra/redis/`, `backend/src/infra/task_queue/` |
+| LLM gateway | Provider-independent LLM access with tool calling, streamed reasoning, prompt caching and model fallback. | One integration for many models, with a fallback list (`OPENROUTER_MODELS`). | OpenRouter (OpenAI-compatible API) | `backend/src/infra/openrouter/` |
+| Transfermarkt source | Club-level player, valuation, transfer and season data that the tournament dataset lacks. | Richer player answers than the tournament dataset alone. | httpx, gzip CSV | `backend/src/infra/transfermarkt/` |
 
 
 
@@ -106,19 +111,20 @@ One row per real edge in the system.
 | Next.js → FastAPI (CSV upload)     | `multipart/form-data`                                                                                | Native format for file uploads. The proxy forwards the `FormData` unchanged, so the backend's structured per-file rejection body survives.                                    |
 | Next.js → FastAPI (live events)    | SSE (`text/event-stream`), response body piped through                                               | The proxy returns the backend's `ReadableStream` as-is. Buffering it would hold back an intentionally endless stream.                                                         |
 | FastAPI → Postgres                 | PostgreSQL wire protocol via asyncpg (SQLAlchemy 2 async)                                            | Non-blocking I/O on the event loop. Relational data with joins and aggregation done in SQL.                                                                                   |
-| FastAPI → Redis (enqueue)          | Redis protocol, Arq `enqueue_job`                                                                    | Hands work to the worker without blocking the request.                                                                                                                        |
+| FastAPI → Vercel Queues (production) | Vercel Queues API, `send(topic, payload)` | Hands a chat job to a subscriber function without blocking the request. Vercel delivers it by invoking the function, so nothing polls. |
+| FastAPI → Redis (enqueue, local) | Redis protocol, Arq `enqueue_job` | Hands work to the local worker without blocking the request. |
 | FastAPI → Redis (coordination)     | Redis protocol: `SET NX EX` flag, `XADD`, `XREAD BLOCK`, `MGET`                                      | Atomic one-turn-per-conversation guard. Streams give an ordered, replayable log for SSE readers.                                                                              |
-| Worker → Redis                     | Redis protocol: Arq job pull, `XADD`, `SET`/`EXPIRE`/`DEL`                                           | The same queue and streams the API uses. No direct API-to-worker connection is needed.                                                                                        |
-| Worker → Postgres                  | PostgreSQL wire protocol via asyncpg                                                                 | Persists replies, widgets, job status and ingested rows in the worker's own session.                                                                                          |
-| Worker → OpenRouter                | HTTPS, OpenAI-compatible `POST /chat/completions` with `stream: true` (SSE response)                 | One request shape for many providers. Streaming carries reasoning and content deltas and tool-call fragments.                                                                 |
-| Worker → Transfermarkt source      | HTTPS `GET {base}/{table}.csv.gz`                                                                    | Bulk static files. Decompression and CSV parsing run in a threadpool so the loop stays free.                                                                                  |
+| Subscriber / worker → Redis | Redis protocol: `XADD`, `SET`/`EXPIRE`/`DEL` (plus Arq job pull locally) | The same streams the API reads. No direct API-to-subscriber connection is needed. |
+| Subscriber / worker → Postgres | PostgreSQL wire protocol via asyncpg | Persists replies, widgets, job status and ingested rows in its own session. |
+| Subscriber / worker → OpenRouter | HTTPS, OpenAI-compatible `POST /chat/completions` with `stream: true` (SSE response) | One request shape for many providers. Streaming carries reasoning and content deltas and tool-call fragments. |
+| Worker → Transfermarkt source (local)      | HTTPS `GET {base}/{table}.csv.gz`                                                                    | Bulk static files. Decompression and CSV parsing run in a threadpool so the loop stays free.                                                                                  |
 
 
 Notes:
 
-- The API does not call the worker directly and the worker does not call the API. Redis and Postgres are the only shared state.
+- The API does not call the subscribers (or the worker) directly, and they do not call the API. The queue, Redis and Postgres are the only shared state.
 - There is no pub/sub. All realtime fan-out uses Redis Streams, which keep entries so a reader can catch up.
-- The API also uses `XREAD`/`XREVRANGE` to serve SSE, so the API process both writes to and reads from the same streams the worker writes to.
+- The API also uses `XREAD`/`XREVRANGE` to serve SSE, so it both writes to and reads from the same streams the subscribers write to.
 
 
 
@@ -142,11 +148,13 @@ The repository records some of its own reasoning in `[creation_blog.md](creation
 
 
 
-### Background worker and queue (Arq)
+### Background jobs: Vercel Queues in production, Arq locally
 
-- **Decision:** chat replies, conversation categorization and all ingestion run as Arq jobs (`backend/src/infra/task_queue/worker.py`).
-- **Problem:** `chat_tasks.py` documents the original failure. When the reply was generated inside a streaming response, a client disconnect cancelled the generator before it could persist. Running it as a job means the reply finishes and persists regardless of who is watching. Ingestion jobs (for example a Transfermarkt sync; one of its files is about 126 MB decompressed, per `worker.py`) exceed request timeouts and need durable status, which the `ingestion_job` table provides.
-- **Tradeoff:** an extra process to run, and results arrive asynchronously. The API returns `202` or a job id, and clients poll (`GET /admin/ingestion/jobs/{id}`) or read a stream. Timeouts are per function: 300 s for chat replies, 60 s for categorization, 3600 s for Transfermarkt sync.
+- **Decision:** chat replies and conversation categorization run as background jobs. In production (`TASK_QUEUE_BACKEND=vercel`) they are published to Vercel Queues and run by `@subscribe` handlers in `backend/src/infra/task_queue/vercel_subscribers.py`; locally they run on the Arq worker (`worker.py`). Both call the same task functions. Ingestion jobs run only on Arq.
+- **Problem:** `chat_tasks.py` documents the original failure. When the reply was generated inside a streaming response, a client disconnect cancelled the generator before it could persist. Running it as a job means the reply finishes and persists regardless of who is watching.
+- **Why not Arq on Vercel:** an Arq worker polls Redis every 0.5 s. That is about 5 million Redis commands a month on an idle app, ten times Upstash's free quota, and it needs an always-on process that serverless plans do not offer for free. With Vercel Queues, Vercel invokes the subscriber function only when a message arrives.
+- **Why ingestion stays on Arq:** a Transfermarkt sync can take an hour (one of its files is about 126 MB decompressed) and CSV uploads go up to 50 MB, while a Vercel Function stops at 300 s and accepts 4.5 MB request bodies. On Vercel the ingestion endpoints answer `503` before creating a job; they are run from a local backend and worker pointed at the production database.
+- **Tradeoff:** results arrive asynchronously, through Redis Streams. Subscribers have one delivery attempt (like Arq, a failed chat reply is not retried, because a retry would answer the same message twice) and a 300 s limit, which matches the chat reply timeout.
 
 
 
@@ -157,6 +165,7 @@ The repository records some of its own reasoning in `[creation_blog.md](creation
 - **How it works:** two SSE endpoints read Redis Streams.
   - `GET /conversations/{id}/events` reads the per-conversation turn stream (`chat:turn-stream:{id}`). An in-progress turn replays from the cursor stored when the turn was reserved, so a reloaded page can reattach mid-reply. An idle conversation starts at the stream tail, because history already comes from Postgres.
   - `GET /users/events` reads a per-user stream (`user:events:{user_id}`) for account-wide events (`conversation_created`, `conversation_updated`, `conversation_touched`), so every open device updates its sidebar. `conversation_touched` carries the real `updated_at` and is published when a message is sent and again when the turn ends, so a conversation moves to the top of "Today" in every open tab.
+- **Built for serverless:** both endpoints share one loop (`backend/src/api/v1/chat/services/sse_stream.py`). Each `XREAD` blocks up to 15 s, so an idle connection costs one Redis command per 15 s. Each response ends after 270 s, before Vercel's 300 s limit, and `EventSource` reconnects with `Last-Event-ID`. Every stream opens with a `cursor` event carrying its starting id, so a client always has a position to resume from. The browser closes both streams while its tab is hidden and resumes them from the last id when it is visible again, so a forgotten tab holds no function open.
 - **Tradeoff:** SSE is one-directional, so sending needs a separate POST. Cancelling a running turn is not implemented. Streams have retention limits: turn streams expire 900 s after a turn ends, and the per-user stream is trimmed to about 1000 entries.
 
 
@@ -180,10 +189,10 @@ The repository records some of its own reasoning in `[creation_blog.md](creation
 - **Quality signals:** user feedback (thumbs, regenerate, copy) lands as scores on the exact turn it refers to. Filtering by 👎 gives the answers worth reviewing.
 - **Conversations:** turns are grouped into sessions, one per conversation, so a whole chat can be replayed in order.
 
-- **Decision:** the worker traces every LLM call with the Langfuse Python SDK (`backend/src/infra/langfuse/`). The adapters wrap the OpenRouter client and the tool registry, so the domain layer does not change and tracing stays provider-agnostic.
+- **Decision:** the chat tasks (in the queue subscribers or the worker) trace every LLM call with the Langfuse Python SDK (`backend/src/infra/langfuse/`). The adapters wrap the OpenRouter client and the tool registry, so the domain layer does not change and tracing stays provider-agnostic.
 - **Trace shape:** each chat turn is one trace. The root `agent` observation is `answer-chat-message`; its input is the user's message and its output is the reply. Under it sits one `generate-chat-reply` generation per model call, holding the messages sent, the served model, reasoning, requested tool calls and token usage. Tool calls are `tool` observations named after the tool. Conversation categorization is its own `categorize-conversation` trace. Every trace carries `session_id` (the conversation id) and `user_id`.
-- **User feedback scores:** `POST /api/v1/conversations/{id}/messages/{message_id}/feedback` (`message_id` is the user message that started the turn) records a `BOOLEAN` score on that turn's trace: `answer_rating` (thumbs up 1 / down 0, optional comment), and `answer_regenerated`, `answer_copied` and `widget_details_opened` (always 1). The trace id is derived from the user message id (`chat_turn_trace_id`), so the API can score a trace the worker wrote without storing it. Each score has a stable id per signal and trace, so repeating an action updates the score instead of adding one.
-- **Configuration:** set `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL` on the worker and on the API (the API sends the feedback scores). Without keys, tracing and scores are off. Traces are tagged with `ENVIRONMENT`, and both processes flush buffered data on shutdown.
+- **User feedback scores:** `POST /api/v1/conversations/{id}/messages/{message_id}/feedback` (`message_id` is the user message that started the turn) records a `BOOLEAN` score on that turn's trace: `answer_rating` (thumbs up 1 / down 0, optional comment), and `answer_regenerated`, `answer_copied` and `widget_details_opened` (always 1). The trace id is derived from the user message id (`chat_turn_trace_id`), so the API can score a trace the background job wrote without storing it. Each score has a stable id per signal and trace, so repeating an action updates the score instead of adding one.
+- **Configuration:** set `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL` on the backend (and on the worker locally); the API sends the feedback scores. Without keys, tracing and scores are off. Traces are tagged with `ENVIRONMENT`. The worker and the API flush buffered data on shutdown; the queue subscribers flush after every job, because a serverless instance gets no shutdown hook.
 
 
 
@@ -211,18 +220,20 @@ The repository records some of its own reasoning in `[creation_blog.md](creation
 ### 1. A chat turn, end to end
 
 1. The browser sends `POST /api/conversations/{id}/messages`. The Route Handler attaches the JWT from the cookie and forwards the call to `POST /api/v1/conversations/{id}/messages`.
-2. FastAPI checks conversation ownership and does a get-or-create of the conversation. For a new conversation it enqueues `categorize_conversation_task` and publishes `ConversationCreatedEvent` to the user stream.
+2. FastAPI checks conversation ownership and does a get-or-create of the conversation. For a new conversation it queues `categorize_conversation_task` and publishes `ConversationCreatedEvent` to the user stream.
 3. FastAPI reserves the turn with `SET chat:turn-in-progress:{id} <cursor> NX EX 300`. If the key exists it returns `409`.
-4. FastAPI persists the user message in Postgres, touches the conversation's `updated_at` and publishes `conversation_touched` to the user stream, appends a `UserMessageEvent` to `chat:turn-stream:{id}`, enqueues `generate_chat_reply_task` and returns `202`.
+4. FastAPI persists the user message in Postgres, touches the conversation's `updated_at` and publishes `conversation_touched` to the user stream, appends a `UserMessageEvent` to `chat:turn-stream:{id}`, queues `generate_chat_reply_task` and returns `202`. In production the job is published to Vercel Queues, which invokes a subscriber function; locally the Arq worker pulls it.
 5. The browser already holds an `EventSource` on `/api/conversations/{id}/events`. The Route Handler pipes the backend SSE stream through, so the user message shows on every device watching that conversation.
-6. The worker loads the cached history (rebuilt from Postgres on a cache miss), calls OpenRouter with streaming enabled and runs the tool loop. Each tool validates its arguments and queries Postgres.
+6. The subscriber function (or the local worker) loads the cached history (rebuilt from Postgres on a cache miss), calls OpenRouter with streaming enabled and runs the tool loop. Each tool validates its arguments and queries Postgres.
 7. Every event (reasoning delta, content delta, tool call, widget ready, message done) is appended to the turn stream. SSE readers forward each entry as an `event: turn` frame with the stream id as `id:`.
-8. The worker persists the assistant message and widgets, touches the conversation again (publishing `conversation_touched`), refreshes the Redis history cache, deletes the in-progress flag and sets a 900 s TTL on the stream.
-9. If the reply fails outright, the worker writes a `chat_turn_failure` row and publishes an error entry. `GET /conversations/{id}/messages` returns it as `last_turn_failure`.
+8. It persists the assistant message and widgets, touches the conversation again (publishing `conversation_touched`), refreshes the Redis history cache, deletes the in-progress flag and sets a 900 s TTL on the stream.
+9. If the reply fails outright, it writes a `chat_turn_failure` row and publishes an error entry. `GET /conversations/{id}/messages` returns it as `last_turn_failure`.
 
 
 
 ### 2. An admin ingestion job
+
+Ingestion runs on the Arq worker, so in production it is triggered from a local backend and worker pointed at the Neon database (see [`docs/deploy-vercel.md`](docs/deploy-vercel.md#ingestion-jobs)); the deployed backend answers `503`.
 
 1. An admin uploads CSVs in the admin UI (`(admin)/sync-jobs`) or triggers a Transfermarkt sync or an identity re-match. Route Handlers under `/api/admin/**` forward the request as JSON or `multipart/form-data`.
 2. The backend endpoint requires an admin JWT (`require_admin`), creates an `ingestion_job` row with status `queued` and enqueues the matching Arq task. It returns `201` with a job id.
@@ -238,6 +249,12 @@ Upload payloads travel through Redis as bytes in the job arguments, because API 
 2. The Route Handler forwards them to `POST /api/v1/auth/login`. The backend verifies the credentials against the `user` table and returns a self-issued JWT (HS256, `JWT_*` settings).
 3. The Route Handler stores the token in the httpOnly `fai_session` cookie (`sameSite=lax`, `secure` in production) and returns only `{ "ok": true }` to the browser.
 4. `src/proxy.ts` redirects requests without the cookie to `/login`. Later Route Handlers read the cookie server-side and send it as a Bearer token.
+
+
+
+## Deploying to Vercel
+
+Two Vercel projects (`frontend/` and `backend/` as root directories), Neon and Upstash from the Vercel Marketplace, and environment variables set before the first deploy. Step by step, including how to copy the data and stay inside the free tiers: [`docs/deploy-vercel.md`](docs/deploy-vercel.md).
 
 
 

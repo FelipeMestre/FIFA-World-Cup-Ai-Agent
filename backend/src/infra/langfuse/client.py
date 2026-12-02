@@ -24,3 +24,11 @@ def shutdown_langfuse() -> None:
     """Flush buffered observations before the process exits."""
     if get_langfuse.cache_info().currsize:
         get_langfuse().shutdown()
+
+
+def flush_langfuse() -> None:
+    """Send buffered observations now, without shutting the client down. For
+    serverless handlers (Vercel Queues subscribers), which get no shutdown
+    hook: the instance can be frozen as soon as the handler returns."""
+    if get_langfuse.cache_info().currsize:
+        get_langfuse().flush()

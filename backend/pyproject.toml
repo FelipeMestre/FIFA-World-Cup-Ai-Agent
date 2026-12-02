@@ -1,3 +1,76 @@
+# Vercel's Python builder installs from this table whenever pyproject.toml
+# exists and never reads requirements.txt, which the Dockerfiles still use.
+# Keep both in sync: tests/unit/test_dependency_manifests.py fails on drift.
+[project]
+name = "world-cup-ai-scout-backend"
+version = "0.1.0"
+requires-python = "==3.12.*"
+dependencies = [
+    "alembic==1.20.0",
+    "annotated-doc==0.0.5",
+    "annotated-types==0.8.0",
+    "anyio==4.15.1",
+    "arq==0.28.0",
+    "asyncpg==0.31.0",
+    "backoff==2.2.1",
+    "bcrypt==5.0.0",
+    "certifi==2026.7.22",
+    "click==8.5.0",
+    "dnspython==2.8.0",
+    "email-validator==2.3.0",
+    "fastapi==0.141.1",
+    "googleapis-common-protos==1.76.0",
+    "greenlet==3.5.6",
+    "h11==0.16.0",
+    "hiredis==3.4.1",
+    "httpcore==1.0.9",
+    "httpcore2==2.17.0",
+    "httptools==0.8.0",
+    "httpx==0.28.1",
+    "httpx2==2.17.0",
+    "idna==3.20",
+    "langfuse==5.3.0",
+    "Mako==1.4.1",
+    "MarkupSafe==3.0.3",
+    "opentelemetry-api==1.45.3",
+    "opentelemetry-exporter-http-transport==0.66b3",
+    "opentelemetry-exporter-otlp-common==0.66b3",
+    "opentelemetry-exporter-otlp-proto-common==1.45.3",
+    "opentelemetry-exporter-otlp-proto-http==1.45.3",
+    "opentelemetry-proto==1.45.3",
+    "opentelemetry-sdk==1.45.3",
+    "opentelemetry-semantic-conventions==0.66b3",
+    "packaging==26.3",
+    "protobuf==7.36.2",
+    "pydantic==2.13.5",
+    "pydantic-settings==2.15.0",
+    "pydantic_core==2.46.5",
+    "Pygments==2.21.0",
+    "PyJWT==2.14.0",
+    "python-dotenv==1.2.3",
+    "python-multipart==0.0.32",
+    "PyYAML==6.0.3",
+    "rapidfuzz==3.14.6",
+    "regex==2026.9.29",
+    "redis==5.3.1",
+    "requests==2.34.2",
+    "SQLAlchemy==2.0.54",
+    "starlette==1.6.0",
+    "tiktoken==0.14.0",
+    "typing-inspection==0.4.4",
+    "typing_extensions==4.16.0",
+    "urllib3==2.8.0",
+    "uvicorn==0.53.0",
+    "uvloop==0.22.1",
+    "vercel-headers==0.8.0",
+    "vercel-internal-core==0.3.2",
+    "vercel-oidc==0.12.0",
+    "vercel-queue==0.11.2",
+    "watchfiles==1.2.0",
+    "websockets==17.1",
+    "wrapt==2.5.2",
+]
+
 [tool.ruff]
 line-length = 100
 target-version = "py312"
@@ -17,3 +90,9 @@ addopts = '-m "not llm_eval"'
 markers = [
     "llm_eval: calls the real LLM through OpenRouter (opt-in: pytest -m llm_eval, needs OPENROUTER_API_KEY)",
 ]
+
+# Production on Vercel (TASK_QUEUE_BACKEND=vercel): at build time Vercel imports
+# this module and compiles each @subscribe handler into a private
+# queue-triggered function -- the serverless stand-in for the Arq worker.
+[[tool.vercel.subscribers]]
+entrypoint = "src.infra.task_queue.vercel_subscribers"

@@ -1,0 +1,6 @@
+# The Vercel CLI uploads a plain .env unless it is excluded here.
+.env
+.env.*
+
+# Not needed by the deployed functions.
+tests/

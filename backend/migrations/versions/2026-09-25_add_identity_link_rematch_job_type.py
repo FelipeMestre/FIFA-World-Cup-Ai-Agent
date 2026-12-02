@@ -32,7 +32,10 @@ def upgrade() -> None:
     # New value is not usable inside this same transaction, only after it
     # commits -- fine here, since nothing in this migration inserts a row
     # using it.
-    op.execute("ALTER TYPE ingestion_job_type ADD VALUE 'IDENTITY_LINK_REMATCH'")
+    #
+    # IF NOT EXISTS: Postgres cannot drop an enum label, so downgrade leaves it
+    # in place and a plain ADD VALUE would fail on the next upgrade.
+    op.execute("ALTER TYPE ingestion_job_type ADD VALUE IF NOT EXISTS 'IDENTITY_LINK_REMATCH'")
 
 
 def downgrade() -> None:

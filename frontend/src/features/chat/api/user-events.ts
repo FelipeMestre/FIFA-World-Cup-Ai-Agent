@@ -1,3 +1,5 @@
+import { openPausableEventSource } from "@/features/chat/api/pausable-event-source";
+
 /**
  * Wire events for the per-user SSE stream (`GET /users/events`, proxied
  * through `app/api/users/events/route.ts`). Unlike
@@ -59,15 +61,14 @@ export interface UserEventsConnection {
  * Opens the per-user SSE connection. `EventSource` reconnects natively on a
  * drop and the backend resumes from the last delivered id via the
  * `Last-Event-ID` header it sends automatically -- same native-resume
- * pattern as `connectConversationEvents`.
+ * pattern as `connectConversationEvents`. Closed while the tab is hidden and
+ * resumed on return (see `openPausableEventSource`).
  *
  * Hits our own Next.js proxy route, never the FastAPI backend directly:
  * `EventSource` cannot set an `Authorization` header, so the proxy route
  * holds the session cookie server-side instead.
  */
 export function connectUserEvents(onEvent: (event: UserEvent) => void): UserEventsConnection {
-  const source = new EventSource("/api/users/events");
-
   const handleFrame = (message: MessageEvent<string>) => {
     try {
       onEvent(JSON.parse(message.data) as UserEvent);
@@ -76,13 +77,9 @@ export function connectUserEvents(onEvent: (event: UserEvent) => void): UserEven
     }
   };
 
-  source.addEventListener("conversation_created", handleFrame);
-  source.addEventListener("conversation_updated", handleFrame);
-  source.addEventListener("conversation_touched", handleFrame);
-
-  return {
-    close() {
-      source.close();
-    },
-  };
+  return openPausableEventSource("/api/users/events", {
+    conversation_created: handleFrame,
+    conversation_updated: handleFrame,
+    conversation_touched: handleFrame,
+  });
 }

@@ -14,15 +14,14 @@ threading two different event vocabularies through one abstraction).
 """
 
 import json
-from collections.abc import AsyncIterator
 from typing import Annotated
 
 from fastapi import APIRouter, Header, Request
 from fastapi.responses import StreamingResponse
 
 from src.api.v1.auth.services.dependencies import JwtDataDep
+from src.api.v1.chat.services.sse_stream import sse_frames
 from src.api.v1.chat.sse import user_event_message
-from src.infra.redis.config import redis_client
 from src.infra.task_queue.chat_streams import (
     is_stream_cursor,
     last_user_events_cursor,
@@ -31,37 +30,12 @@ from src.infra.task_queue.chat_streams import (
 
 router = APIRouter(prefix="/users", tags=["users"])
 
-# Same blocking window and keep-alive cadence as
-# `conversation_router.py`'s turn-stream loop -- kept identical
-# deliberately so the two SSE endpoints behave the same way to any
-# reverse proxy or load balancer sitting in front of them, even though the
-# loop bodies themselves are not shared code.
-_READ_BLOCK_MS = 1_000
-_KEEPALIVE_EMPTY_POLLS = 15
 
-
-async def _user_events(request: Request, user_key: str, cursor: str) -> AsyncIterator[str]:
-    empty_polls = 0
-    while True:
-        if await request.is_disconnected():
-            return
-
-        response = await redis_client.xread({user_key: cursor}, block=_READ_BLOCK_MS)
-        if not response:
-            empty_polls += 1
-            if empty_polls >= _KEEPALIVE_EMPTY_POLLS:
-                yield ": keep-alive\n\n"
-                empty_polls = 0
-            continue
-        empty_polls = 0
-
-        for _stream_name, entries in response:
-            for entry_id, fields in entries:
-                cursor = entry_id
-                event_name, data = user_event_message(
-                    entry_id, fields["event_type"], json.loads(fields["payload"])
-                )
-                yield f"id: {cursor}\nevent: {event_name}\ndata: {json.dumps(data)}\n\n"
+def _user_event_frame(entry_id: str, fields: dict) -> str:
+    event_name, data = user_event_message(
+        entry_id, fields["event_type"], json.loads(fields["payload"])
+    )
+    return f"id: {entry_id}\nevent: {event_name}\ndata: {json.dumps(data)}\n\n"
 
 
 @router.get(
@@ -92,7 +66,7 @@ async def stream_user_events(
         cursor = await last_user_events_cursor(user_id)
 
     return StreamingResponse(
-        _user_events(request, user_key, cursor),
+        sse_frames(request, user_key, cursor, _user_event_frame),
         media_type="text/event-stream",
         headers={
             "Cache-Control": "no-cache",

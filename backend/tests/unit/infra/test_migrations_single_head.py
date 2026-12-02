@@ -1,4 +1,4 @@
-"""`alembic upgrade head` (the Render pre-deploy command) aborts when the
+"""`alembic upgrade head` (run before each deploy) aborts when the
 revision graph has several heads, so parallel branches must be merged."""
 
 from pathlib import Path

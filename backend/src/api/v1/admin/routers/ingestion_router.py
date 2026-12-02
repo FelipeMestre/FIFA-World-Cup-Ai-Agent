@@ -19,6 +19,10 @@ from src.api.v1.admin.dtos.ingestion_dtos import (
     SyntheticUploadResponse,
     TransfermarktSyncRequest,
 )
+from src.api.v1.admin.services.task_queue_dependencies import (
+    ARQ_WORKER_UNAVAILABLE_RESPONSES,
+    require_arq_worker,
+)
 from src.api.v1.admin.services.upload_table_validation_service import validate_known_table
 from src.api.v1.auth.services.dependencies import require_admin
 from src.domain.ingestion.model.ingestion_job import (
@@ -55,10 +59,12 @@ _ALLOWED_CONTENT_TYPES = {"text/csv", "application/vnd.ms-excel", "application/o
     summary="Upload a synthetic CSV table for ingestion",
     description="Admin-only. Validates the table name and file, queues the "
     "upload for asynchronous ingestion, and returns a job id to poll.",
+    dependencies=[Depends(require_arq_worker)],
     responses={
         status.HTTP_400_BAD_REQUEST: {
             "description": "Unknown table, wrong file type, or oversized file"
-        }
+        },
+        **ARQ_WORKER_UNAVAILABLE_RESPONSES,
     },
 )
 async def upload_synthetic_csv(
@@ -102,8 +108,10 @@ async def upload_synthetic_csv(
     "or invalid files individually without aborting files that did resolve, and "
     "ingests every accepted file as ONE Arq job in a fixed FK-safe order -- "
     "never the order the files were uploaded in.",
+    dependencies=[Depends(require_arq_worker)],
     responses={
-        status.HTTP_400_BAD_REQUEST: {"description": "No uploaded file resolved to a known table"}
+        status.HTTP_400_BAD_REQUEST: {"description": "No uploaded file resolved to a known table"},
+        **ARQ_WORKER_UNAVAILABLE_RESPONSES,
     },
 )
 async def upload_bulk_synthetic_csvs(
@@ -190,6 +198,8 @@ async def upload_bulk_synthetic_csvs(
     "returns a job id to poll. With skip_populated=true, a step whose target "
     "table already has rows is skipped instead of re-running -- useful for "
     "resuming after a failure without re-fetching everything from scratch.",
+    dependencies=[Depends(require_arq_worker)],
+    responses=ARQ_WORKER_UNAVAILABLE_RESPONSES,
 )
 async def trigger_transfermarkt_sync(
     admin: AdminDep,
