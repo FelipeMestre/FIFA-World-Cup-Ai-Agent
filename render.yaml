@@ -82,6 +82,12 @@ services:
         sync: false
       - key: OPENROUTER_APP_URL
         sync: false
+      - key: LANGFUSE_PUBLIC_KEY
+        sync: false
+      - key: LANGFUSE_SECRET_KEY
+        sync: false
+      - key: LANGFUSE_BASE_URL
+        sync: false
 
   - type: web
     name: frontend

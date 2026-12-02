@@ -170,6 +170,14 @@ The repository records some of its own reasoning in `[creation_blog.md](creation
 
 
 
+### LLM tracing with Langfuse
+
+- **Decision:** the worker traces every LLM call with the Langfuse Python SDK (`backend/src/infra/langfuse/`). The adapters wrap the OpenRouter client and the tool registry, so the domain layer does not change and tracing stays provider-agnostic.
+- **Trace shape:** each chat turn is one trace. The root `agent` observation is `answer-chat-message`; its input is the user's message and its output is the reply. Under it sits one `generate-chat-reply` generation per model call, holding the messages sent, the served model, reasoning, requested tool calls and token usage. Tool calls are `tool` observations named after the tool. Conversation categorization is its own `categorize-conversation` trace. Every trace carries `session_id` (the conversation id) and `user_id`.
+- **Configuration:** set `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` and `LANGFUSE_BASE_URL` on the worker. Without keys, tracing is off. Traces are tagged with `ENVIRONMENT`, and the worker flushes buffered traces on shutdown.
+
+
+
 ### Tournament data plus real Transfermarkt data with audited links
 
 - **Decision:** the tournament dataset is loaded from CSVs (git-ignored `data/FIFA-World-Cup-2026-Dataset`, via the admin ingestion API or a seed script). Real Transfermarkt tables are synced separately. `player_identity_link` connects the two ID spaces.
