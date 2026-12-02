@@ -133,6 +133,46 @@ async def test_models_fallback_list_sent_in_priority_order() -> None:
     assert "model" not in sent_body
 
 
+_USAGE_ONLY_TAIL_SSE_FIXTURE = (
+    'data: {"id":"gen-2","model":"anthropic/claude-haiku-5.5",'
+    '"choices":[{"index":0,"delta":{"content":"Hi"},"finish_reason":"stop"}]}\n\n'
+    'data: {"id":"gen-2","model":"anthropic/claude-haiku-5.5","choices":[],'
+    '"usage":{"prompt_tokens":120,"completion_tokens":40,"total_tokens":160,'
+    '"prompt_tokens_details":{"cached_tokens":100},'
+    '"completion_tokens_details":{"reasoning_tokens":15},"cache_write_tokens":5}}\n\n'
+    "data: [DONE]\n\n"
+)
+
+
+@pytest.mark.asyncio
+async def test_usage_sent_in_a_trailing_chunk_without_choices_is_yielded() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            content=_USAGE_ONLY_TAIL_SSE_FIXTURE,
+            headers={"content-type": "text/event-stream"},
+        )
+
+    client = _HttpxOpenRouterClient(_config(), transport=httpx.MockTransport(handler))
+
+    chunks = [
+        chunk
+        async for chunk in client.create_chat_completion(
+            messages=[{"role": "user", "content": "Hi"}]
+        )
+    ]
+
+    assert _aggregate_content(chunks) == "Hi"
+    usage_chunk = chunks[-1]
+    assert usage_chunk.finish_reason is None
+    assert usage_chunk.model == "anthropic/claude-haiku-5.5"
+    assert usage_chunk.prompt_tokens == 120
+    assert usage_chunk.completion_tokens == 40
+    assert usage_chunk.reasoning_tokens == 15
+    assert usage_chunk.cached_tokens == 100
+    assert usage_chunk.cache_write_tokens == 5
+
+
 @pytest.mark.asyncio
 async def test_defaults_send_claude_haiku_with_medium_reasoning() -> None:
     captured: dict = {}

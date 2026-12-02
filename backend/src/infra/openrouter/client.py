@@ -109,7 +109,8 @@ def _parse_sse_line(
     `tool_call_fragments` in place as tool-call argument fragments stream
     in across multiple lines. Returns `None` for lines carrying no
     actionable data (blank lines, the `[DONE]` sentinel, malformed JSON, or
-    a payload with no `choices`).
+    a payload with neither `choices` nor `usage`). A trailing payload with
+    only `usage` becomes a chunk carrying just the model and token counts.
 
     `tool_calls` is only populated on the chunk carrying `finish_reason`
     (the final chunk of a turn), since tool-call arguments are only fully
@@ -127,17 +128,18 @@ def _parse_sse_line(
         return None
 
     choices = raw_chunk.get("choices") or []
-    if not choices:
+    usage = raw_chunk.get("usage") or {}
+    if not choices and not usage:
         return None
-    choice = choices[0]
+    choice = choices[0] if choices else {}
     delta = choice.get("delta") or {}
     finish_reason = choice.get("finish_reason")
 
     for tool_call_delta in delta.get("tool_calls") or []:
         _accumulate_tool_call_fragment(tool_call_fragments, tool_call_delta)
 
-    usage = raw_chunk.get("usage") or {}
     prompt_tokens_details = usage.get("prompt_tokens_details") or {}
+    completion_tokens_details = usage.get("completion_tokens_details") or {}
     cached_tokens = prompt_tokens_details.get("cached_tokens")
     cache_write_tokens = usage.get("cache_write_tokens")
     served_model = raw_chunk.get("model")
@@ -161,6 +163,9 @@ def _parse_sse_line(
         tool_calls=tool_calls,
         finish_reason=finish_reason,
         model=served_model,
+        prompt_tokens=usage.get("prompt_tokens"),
+        completion_tokens=usage.get("completion_tokens"),
+        reasoning_tokens=completion_tokens_details.get("reasoning_tokens"),
         cached_tokens=cached_tokens,
         cache_write_tokens=cache_write_tokens,
     )
