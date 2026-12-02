@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useRef } from "react";
 import { AlertCircle } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -18,6 +17,7 @@ import {
   type AnswerFeedbackOptions,
   type AnswerFeedbackSignal,
 } from "@/features/chat/api/record-answer-feedback";
+import { useFollowScroll } from "@/features/chat/hooks/use-follow-scroll";
 import type { ChatMessage, EntityRef } from "@/features/chat/types";
 
 function isSameEntity(a: EntityRef | null, b: EntityRef): boolean {
@@ -61,13 +61,6 @@ function textOf(message: ChatMessage | undefined): string {
     .trim();
 }
 
-/**
- * How close to the bottom (in px) counts as "at the bottom" -- both for
- * deciding the user hasn't scrolled away, and for deciding a manual scroll
- * back down re-engages auto-follow.
- */
-const STICK_TO_BOTTOM_THRESHOLD_PX = 48;
-
 export function MessageList({
   conversationId,
   messages,
@@ -82,64 +75,7 @@ export function MessageList({
   onOpenEntity: (ref: EntityRef, sourceMessageId: string) => void;
   onRegenerate?: (question: string) => void;
 }) {
-  const bottomRef = useRef<HTMLDivElement>(null);
-  // Whether the view should keep following new content. Starts true (land
-  // at the bottom of an existing thread / follow a fresh reply), flips to
-  // false the moment the user scrolls away from the bottom, and only flips
-  // back once they scroll back down themselves -- sending another message
-  // does NOT re-enable it, so a reply that streams in while the user is
-  // reading something above never yanks them back down.
-  const stickToBottomRef = useRef(true);
-
-  useEffect(() => {
-    const container = bottomRef.current?.closest<HTMLElement>(
-      "[data-chat-scroll-container]",
-    );
-    if (!container) return;
-
-    // Only an upward scroll means the user left the bottom: growing content
-    // (and the browser's scroll anchoring) also fires scroll events while the
-    // view is far from the new bottom, and those must not stop the follow.
-    let lastScrollTop = container.scrollTop;
-    const handleScroll = () => {
-      const distanceFromBottom =
-        container.scrollHeight - container.scrollTop - container.clientHeight;
-      if (distanceFromBottom <= STICK_TO_BOTTOM_THRESHOLD_PX) {
-        stickToBottomRef.current = true;
-      } else if (container.scrollTop < lastScrollTop) {
-        stickToBottomRef.current = false;
-      }
-      lastScrollTop = container.scrollTop;
-    };
-
-    container.addEventListener("scroll", handleScroll, { passive: true });
-    return () => container.removeEventListener("scroll", handleScroll);
-  }, []);
-
-  // Depends on `messages` itself, not `messages.length` -- a streaming
-  // reply's content grows in place (same array length, new array/message
-  // references on every delta, since state updates are immutable), so
-  // keying off length alone only scrolls once per turn, at the moment the
-  // empty draft message is appended. Only follows when the user hasn't
-  // scrolled away (see `stickToBottomRef` above).
-  useEffect(() => {
-    if (!stickToBottomRef.current) return;
-    bottomRef.current?.scrollIntoView({ block: "end" });
-  }, [messages]);
-
-  // The answer also grows *between* message updates -- paced text reveal,
-  // word fade-ins and card entrances -- so follow the list's real height too.
-  const listRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const list = listRef.current;
-    if (!list || typeof ResizeObserver === "undefined") return;
-
-    const observer = new ResizeObserver(() => {
-      if (stickToBottomRef.current) bottomRef.current?.scrollIntoView({ block: "end" });
-    });
-    observer.observe(list);
-    return () => observer.disconnect();
-  }, []);
+  const { listRef, bottomRef } = useFollowScroll(messages);
 
   return (
     <div ref={listRef} className="flex w-full flex-col gap-9">

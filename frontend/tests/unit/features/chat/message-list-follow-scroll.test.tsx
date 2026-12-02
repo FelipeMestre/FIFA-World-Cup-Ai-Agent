@@ -73,6 +73,7 @@ describe("MessageList follows the answer as it grows", () => {
   it("does not pull the user back down after they scrolled up to read", () => {
     const { container } = renderInScrollContainer();
     scrollTo(container, 0);
+    fireEvent.wheel(container, { deltaY: -120 });
     scrollTo(container, 400);
     scrollIntoView.mockClear();
 
@@ -94,9 +95,23 @@ describe("MessageList follows the answer as it grows", () => {
     expect(scrollIntoView).toHaveBeenCalledWith({ block: "end" });
   });
 
+  it("keeps following when content above shrinks and the browser moves the scroll up", () => {
+    const { container } = renderInScrollContainer();
+    scrollTo(container, 0);
+    // e.g. the "Using tool…" indicator disappears while text keeps revealing:
+    // scroll anchoring lowers scrollTop with no user input.
+    scrollTo(container, 400);
+    scrollIntoView.mockClear();
+
+    act(() => reportResize());
+
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "end" });
+  });
+
   it("resumes following once the user scrolls back to the bottom", () => {
     const { container } = renderInScrollContainer();
     scrollTo(container, 0);
+    fireEvent.wheel(container, { deltaY: -120 });
     scrollTo(container, 400);
     scrollTo(container, 10);
     scrollIntoView.mockClear();
