@@ -1,3 +1,4 @@
+import { openPausableEventSource } from "@/features/chat/api/pausable-event-source";
 import type { RawMessagePart } from "@/features/chat/schemas/message-part.schema";
 
 /**
@@ -84,7 +85,8 @@ export interface EventsConnection {
  * the `Last-Event-ID` header it sends automatically -- no hand-rolled
  * reconnect loop, pending-send queue, or client-side cursor/dedup tracking
  * needed (all of that existed only for the old WebSocket, which had none of
- * this built in).
+ * this built in). Closed while the tab is hidden and resumed on return (see
+ * `openPausableEventSource`).
  *
  * Hits our own Next.js proxy route, never the FastAPI backend directly:
  * `EventSource` cannot set an `Authorization` header, so the proxy route
@@ -94,8 +96,6 @@ export function connectConversationEvents(
   conversationId: string,
   onEvent: (event: ConversationEvent) => void,
 ): EventsConnection {
-  const source = new EventSource(`/api/conversations/${conversationId}/events`);
-
   const handleFrame = (message: MessageEvent<string>) => {
     try {
       onEvent(JSON.parse(message.data) as ConversationEvent);
@@ -104,12 +104,9 @@ export function connectConversationEvents(
     }
   };
 
-  source.addEventListener("turn", handleFrame);
+  const connection = openPausableEventSource(`/api/conversations/${conversationId}/events`, {
+    turn: handleFrame,
+  });
 
-  return {
-    conversationId,
-    close() {
-      source.close();
-    },
-  };
+  return { conversationId, close: connection.close };
 }

@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 
 import { isConversationId } from "@/features/chat/conversation-id";
 import { BACKEND_API_URL } from "@/lib/api/config";
+import { resolveLastEventId } from "@/lib/api/last-event-id";
 import { getSessionToken } from "@/lib/auth/session";
 
 const UNREACHABLE = "Could not reach the World Cup AI Scout backend";
@@ -39,7 +40,7 @@ export async function GET(
     Authorization: `Bearer ${token}`,
     Accept: "text/event-stream",
   };
-  const lastEventId = request.headers.get("Last-Event-ID");
+  const lastEventId = resolveLastEventId(request);
   if (lastEventId) headers["Last-Event-ID"] = lastEventId;
 
   let backendResponse: Response;
