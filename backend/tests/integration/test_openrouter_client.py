@@ -134,6 +134,29 @@ async def test_models_fallback_list_sent_in_priority_order() -> None:
 
 
 @pytest.mark.asyncio
+async def test_defaults_send_claude_haiku_with_medium_reasoning() -> None:
+    captured: dict = {}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        captured["body"] = request.content
+        return httpx.Response(
+            200,
+            content=_PLAIN_MESSAGE_SSE_FIXTURE,
+            headers={"content-type": "text/event-stream"},
+        )
+
+    config = OpenRouterConfig(API_KEY="test-key")
+    client = _HttpxOpenRouterClient(config, transport=httpx.MockTransport(handler))
+
+    async for _ in client.create_chat_completion(messages=[{"role": "user", "content": "Hi"}]):
+        pass
+
+    sent_body = json.loads(captured["body"])
+    assert sent_body["models"] == ["anthropic/claude-haiku-5.5"]
+    assert sent_body["reasoning"] == {"effort": "medium"}
+
+
+@pytest.mark.asyncio
 async def test_system_message_gets_ephemeral_cache_control_block() -> None:
     captured: dict = {}
     disclaimer = (
