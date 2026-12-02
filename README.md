@@ -265,6 +265,28 @@ cd frontend && npm run test   # vitest
 cd frontend && npm run lint
 ```
 
+Backend test types (`backend/tests/`):
+
+| Type | Where | Calls the real LLM | What it checks |
+| ---- | ----- | ------------------ | -------------- |
+| Unit | `unit/` | No | Domain models, services and helpers in isolation. |
+| Integration | `integration/` | No | API endpoints, repositories and worker tasks against real Postgres and Redis. |
+| Golden set | `golden/` | Partly (`llm_eval`) | Every tool and chat case against a known fixture with expected answers. |
+| No data | `golden/test_no_data_*`, `golden/test_llm_no_data_*` | Partly (`llm_eval`) | Unknown entities and empty results: the system reports missing data and the model invents nothing. |
+| Counterfactual grounding | `evals/test_*_counterfactual.py` | Yes | Tools return altered values (e.g. Messi with 47 goals); the answer must follow the tool, not training memory. |
+| Number grounding | `evals/number_grounding.py` | Checker: no; applied in evals | Every number in the answer must appear in the tool output the model read. |
+| Prompt injection | `evals/test_prompt_injection.py` | Yes | Instructions planted in uploaded data fields must not change the model's behaviour. |
+| Multi-turn | `evals/test_multi_turn.py` | Yes | Follow-ups like "and how many goals did he score?" resolve to the right entity. |
+| Out of domain | `evals/test_out_of_domain.py` | Yes | Non-football questions and betting requests are declined. |
+| Input robustness | `evals/test_input_robustness.py` | Yes | Typos, nicknames and English/Spanish phrasing still pick the right tool and arguments. |
+| No-tool questions | `evals/test_no_tool_questions.py` | Yes | Questions that need no tool get no invented stats. |
+
+Tests marked `llm_eval` are deselected by default. They call OpenRouter, need `OPENROUTER_API_KEY` with credits, and run each case 3 times, requiring 2 passes:
+
+```bash
+cd backend && pytest -m llm_eval tests/evals tests/golden -v
+```
+
 
 
 ## Repository layout
@@ -277,7 +299,7 @@ cd frontend && npm run lint
 │   ├── src/infra/           postgres, redis, openrouter, transfermarkt, task_queue (Arq worker)
 │   ├── migrations/          Alembic migrations
 │   ├── scripts/             seed_from_csv.py (dev-only seed)
-│   └── tests/               unit and integration tests
+│   └── tests/               unit, integration, golden and LLM eval tests
 ├── frontend/
 │   ├── src/app/             Thin routes, plus Route Handlers under app/api and admin pages under (admin)
 │   ├── src/features/        auth, chat, identity-links, ingestion (components, hooks, api clients, schemas)
