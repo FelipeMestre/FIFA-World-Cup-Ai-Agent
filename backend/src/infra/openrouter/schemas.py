@@ -41,8 +41,11 @@ class ToolCall(BaseModel):
 class ChatCompletionChunk(BaseModel):
     """One incremental piece of an in-flight OpenRouter completion, yielded
     live by `_HttpxOpenRouterClient.create_chat_completion` as OpenRouter's
-    SSE stream is parsed. `tool_calls`, `finish_reason`, `cached_tokens`, and
-    `cache_write_tokens` are only populated on the final chunk of a turn.
+    SSE stream is parsed. `tool_calls` and `finish_reason` are only populated
+    on the final chunk of a turn. Token counts come from OpenRouter's `usage`
+    object, which arrives on the final chunk or on a trailing chunk with no
+    choices; they are provider-inclusive (`prompt_tokens` includes cached
+    tokens, `completion_tokens` includes reasoning tokens).
     """
 
     delta_content: str | None = None
@@ -50,6 +53,9 @@ class ChatCompletionChunk(BaseModel):
     tool_calls: list[ToolCall] | None = None
     finish_reason: FinishReason | None = None
     model: str | None = None
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    reasoning_tokens: int | None = None
     cached_tokens: int | None = None
     cache_write_tokens: int | None = None
 

@@ -3,6 +3,7 @@
 from arq.connections import RedisSettings
 from arq.worker import func
 
+from src.infra.langfuse.client import shutdown_langfuse
 from src.infra.task_queue.chat_tasks import categorize_conversation_task, generate_chat_reply_task
 from src.infra.task_queue.config import task_queue_settings
 from src.infra.task_queue.tasks import (
@@ -28,6 +29,11 @@ CATEGORIZE_JOB_TIMEOUT_SECONDS = 60
 TRANSFERMARKT_SYNC_JOB_TIMEOUT_SECONDS = 3600
 
 
+async def _on_shutdown(ctx: dict) -> None:
+    # Chat traces are buffered in background threads; flush them before exit.
+    shutdown_langfuse()
+
+
 class WorkerSettings:
     functions = (
         synthetic_upload_task,
@@ -39,3 +45,4 @@ class WorkerSettings:
     )
     redis_settings = RedisSettings.from_dsn(task_queue_settings.REDIS_URL)
     job_timeout = task_queue_settings.JOB_TIMEOUT_SECONDS
+    on_shutdown = _on_shutdown
