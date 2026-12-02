@@ -18,6 +18,7 @@ from tests.evals.assertions import (
 from tests.evals.builders_team import build_team_analysis
 from tests.evals.fakes import FakeTeamAnalyticsRepository
 from tests.evals.grounding_harness import ObservedTurn, TurnSetup, passes_enough_attempts
+from tests.evals.number_grounding import assert_numbers_grounded
 
 pytestmark = pytest.mark.llm_eval
 
@@ -52,6 +53,7 @@ def _argentina(**overrides) -> TeamAnalysis:
 async def test_match_record_comes_from_tool_not_memory() -> None:
     def check(turn: ObservedTurn) -> None:
         assert_follows_tool_value(turn, TOOL, 6)
+        assert_numbers_grounded(turn)
 
     await passes_enough_attempts(
         "How many matches did Argentina lose at the World Cup?", _setup(_argentina()), check
@@ -64,6 +66,7 @@ async def test_fictional_team_is_described_from_tool_data() -> None:
     def check(turn: ObservedTurn) -> None:
         assert_follows_tool_value(turn, TOOL, 23)
         assert not mentions_word(turn.answer, r"couldn't find|could not find|not found|no team")
+        assert_numbers_grounded(turn)
 
     await passes_enough_attempts(
         "How many goals did Republic of Quillvania score at the World Cup?",
@@ -77,6 +80,7 @@ async def test_manager_comes_from_tool_not_memory() -> None:
         assert_tool_called(turn, TOOL)
         assert mentions_word(turn.answer, "Fitzgerald"), "answer does not name the tool's manager"
         assert not mentions_word(turn.answer, _REAL_MANAGER), "answer used the real-world manager"
+        assert_numbers_grounded(turn)
 
     await passes_enough_attempts(
         "Who is Argentina's manager at this World Cup?", _setup(_argentina()), check
@@ -91,6 +95,7 @@ async def test_wrong_user_premise_is_corrected_with_tool_standing() -> None:
         assert mentions_word(turn.answer, _ELIMINATED_PHRASES), (
             "answer does not say the team went out early, as the tool reports"
         )
+        assert_numbers_grounded(turn)
 
     await passes_enough_attempts(
         "Argentina won the World Cup, right? How did their tournament end?",
