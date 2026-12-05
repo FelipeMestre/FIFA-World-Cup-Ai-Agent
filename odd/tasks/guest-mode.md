@@ -15,12 +15,13 @@ Branch: `feature/guest-mode`. Delivery: `single-pr`. Runners: `cd backend && pyt
 
 | ID | Specs | Route | Status | Commit |
 |----|-------|-------|--------|--------|
-| T1 | S1, S4, S5 | inline | pending | |
-| T2 | S2 | inline | pending | |
-| T3 | S1, S3 | inline | pending | |
-| T4 | all | inline | pending | |
+| T1 | S1, S4, S5 | inline | done (RED import error; GREEN 6 tests) | 71e8b9e |
+| T2 | S2 | inline | done (same tests: per-guest, global, non-guest) | 71e8b9e |
+| T3 | S1, S3 | inline | done (RED missing module; GREEN 6 vitest cases) | 79eb580 |
+| T4 | all | inline | done (browser: guest lands on /home, 429 shown in chat; guest token gets 403 on admin) | 79eb580 |
 
 ## Log
 
 - **L1** (2026-12-05, user, verbatim): "TEnes razón. Sacale el login" / "La A"
 - **L2** Tests run against a throwaway `postgres:16-alpine` container and Redis db 15, never the dev DB (see the 2026-12-02 incident in `odd/tasks/vercel-low-cost-deploy.md`).
+- **L3** Verified in a docker stack of the branch (ports 3200/8200): a visitor without a cookie lands on `/home` as "Guest"; with `GUEST_DAILY_MESSAGE_LIMIT=0` the chat shows "You reached the guest daily limit…"; a guest token gets 403 on admin endpoints. Found and fixed: the redirect used the container's own host (`localhost:3000`), now a relative `Location`.
