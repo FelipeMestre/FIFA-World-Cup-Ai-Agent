@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from src.api.v1.auth.services.dependencies import JwtDataDep
+from src.api.v1.auth.services.dependencies import JwtDataDep, enforce_guest_message_quota
 from src.api.v1.chat.dtos.chat_dtos import WIDGET_TYPE_TO_PART_CLASS, MessagePart, TextPart
 from src.api.v1.chat.dtos.conversation_dtos import (
     ConversationMessageDto,
@@ -206,7 +206,9 @@ async def update_conversation_title(
     responses={
         status.HTTP_403_FORBIDDEN: {"description": "Conversation owned by another user"},
         status.HTTP_409_CONFLICT: {"description": "A reply is already being generated"},
+        status.HTTP_429_TOO_MANY_REQUESTS: {"description": "Guest daily message limit reached"},
     },
+    dependencies=[Depends(enforce_guest_message_quota)],
 )
 async def send_message(
     conversation_id: UUID,
