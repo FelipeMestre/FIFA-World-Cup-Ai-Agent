@@ -3,9 +3,9 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from src.api.v1.auth.dtos.auth_dtos import CurrentUserResponse, LoginRequest, LoginResponse
-from src.api.v1.auth.services.dependencies import JwtDataDep
-from src.domain.auth.config import auth_settings
-from src.domain.auth.exceptions.auth_exceptions import InvalidCredentials
+from src.api.v1.auth.services.dependencies import GuestQuotaServiceDep, JwtDataDep
+from src.domain.auth.config import auth_settings, guest_settings
+from src.domain.auth.exceptions.auth_exceptions import GuestQuotaExceeded, InvalidCredentials
 from src.domain.auth.services.auth_service import AuthService
 from src.infra.postgres.interfaces.user_repository_interface import UserRepositoryInterface
 from src.infra.postgres.repositories.user_repository import get_user_repository
@@ -41,6 +41,30 @@ async def login(payload: LoginRequest, auth_service: AuthServiceDep) -> LoginRes
             detail="Invalid email or password",
         ) from exc
     return LoginResponse(access_token=token, expires_in_minutes=auth_settings.EXP_MINUTES)
+
+
+@router.post(
+    "/guest",
+    response_model=LoginResponse,
+    status_code=status.HTTP_200_OK,
+    summary="Start a guest session",
+    description="Creates a throwaway guest account and returns its token, so visitors can use "
+    "the app without an account. Guests send a limited number of messages per day.",
+    responses={
+        status.HTTP_429_TOO_MANY_REQUESTS: {"description": "Daily guest session cap reached"},
+    },
+)
+async def start_guest_session(
+    auth_service: AuthServiceDep, quota_service: GuestQuotaServiceDep
+) -> LoginResponse:
+    try:
+        await quota_service.admit_new_session()
+    except GuestQuotaExceeded as exc:
+        raise HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc)) from exc
+    _, token = await auth_service.start_guest_session()
+    return LoginResponse(
+        access_token=token, expires_in_minutes=guest_settings.SESSION_DAYS * 24 * 60
+    )
 
 
 @router.get(

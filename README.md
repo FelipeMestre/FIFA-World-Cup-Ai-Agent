@@ -66,7 +66,7 @@ flowchart LR
 | --- | --- | --- | --- | --- |
 | Frontend | Renders the chat, widgets, sidebar and admin screens. Keeps the session token out of browser JavaScript and hides the backend URL from the browser. | One Vercel project with CDN delivery and functions for the Route Handlers. No server to run. | Next.js 16 (App Router, `cacheComponents`), React, Tailwind, shadcn/ui | `frontend/` |
 | Route Handlers (BFF proxy) | Server-side gateway between browser and backend. Reads the JWT from an httpOnly cookie and forwards it as a Bearer token. | The browser never holds the token, so stealing it from JavaScript is impossible. | `proxyBackendJson`, `proxyBackendMultipart`, streaming SSE pass-through | `frontend/src/app/api/`, `frontend/src/lib/api/` |
-| Auth gate | Redirects unauthenticated visitors to `/login` (presence check only; the backend verifies the JWT). | Unauthenticated users never load app pages. | Next.js `proxy.ts` | `frontend/src/proxy.ts` |
+| Auth gate | Gives a visitor without a session a guest session and sends them straight back (presence check only; the backend verifies the JWT). | No login wall: anyone opening the link uses the app at once, while `/login` stays available for registered users. | Next.js `proxy.ts` | `frontend/src/proxy.ts` |
 | Backend API | Validates requests, enforces auth and ownership, returns DTOs. Contains no long-running work. | Runs as one Vercel Function (Fluid compute): scales with traffic, costs nothing idle, and waiting on I/O is not billed as CPU. | FastAPI, Pydantic v2, PyJWT | `backend/src/api/v1/` |
 | Domain layer | Business rules and use cases: chat turn orchestration, the tool-calling loop, ingestion and identity matching. Independent of HTTP and of concrete infrastructure. | The move to Vercel did not touch it: only the infrastructure adapters changed. | Plain Python models, services, exceptions | `backend/src/domain/` |
 | Infrastructure layer | One facade per external dependency, behind interfaces (`Protocol`). Concrete repositories are private and exposed only through DI providers. | Swapping Arq for Vercel Queues, or local Postgres for Neon, is a configuration change. | SQLAlchemy 2 async, redis-py, httpx, Arq, `vercel-queue` | `backend/src/infra/` |
@@ -243,7 +243,14 @@ Ingestion runs on the Arq worker, so in production it is triggered from a local 
 
 Upload payloads travel through Redis as bytes in the job arguments, because API and worker run in separate containers with separate filesystems.
 
-### 3. Login
+### 3. Guest session (no login)
+
+1. A visitor without the `fai_session` cookie opens any app page. `src/proxy.ts` redirects to `/api/auth/guest?next=<page>`.
+2. The Route Handler calls `POST /api/v1/auth/guest`. The backend checks the daily cap on new guest sessions, creates a throwaway `Guest` user with an unusable random password, and returns a 7-day JWT with `is_guest: true`.
+3. The Route Handler stores the token in the same httpOnly cookie a login uses and redirects back to the page (only in-app paths are accepted, so it cannot become an open redirect).
+4. Every message a guest sends spends one unit of two daily budgets kept in Redis: per guest (`GUEST_DAILY_MESSAGE_LIMIT`, default 15) and across all guests (`GUEST_GLOBAL_DAILY_MESSAGE_LIMIT`, default 200). Past either, the backend answers `429` before persisting anything, and the chat shows the message. Registered users have no limit.
+
+### 4. Login
 
 1. The login page posts email and password to `POST /api/auth/login`.
 2. The Route Handler forwards them to `POST /api/v1/auth/login`. The backend verifies the credentials against the `user` table and returns a self-issued JWT (HS256, `JWT_*` settings).

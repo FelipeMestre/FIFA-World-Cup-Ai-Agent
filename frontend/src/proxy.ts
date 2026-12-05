@@ -19,8 +19,12 @@ export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const hasSession = request.cookies.has(SESSION_COOKIE_NAME);
 
+  // No login wall: a visitor without a session gets a guest session and
+  // comes straight back. `/login` stays reachable for registered users.
   if (!hasSession && !PUBLIC_PATHS.has(pathname)) {
-    return NextResponse.redirect(new URL("/login", request.url));
+    const guestUrl = new URL("/api/auth/guest", request.url);
+    guestUrl.searchParams.set("next", pathname === "/" ? SIGNED_IN_LANDING : pathname);
+    return NextResponse.redirect(guestUrl);
   }
 
   // `/` has no page of its own, and a signed-in visitor has no use for the

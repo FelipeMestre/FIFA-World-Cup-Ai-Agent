@@ -108,6 +108,10 @@ missing one fails the build.
 | `OPENROUTER_API_KEY` | your key |
 | `OPENROUTER_MODELS` | `["openrouter/free"]`. The code default is a paid model |
 | `OPENROUTER_APP_URL` | the frontend's public URL |
+| `GUEST_DAILY_MESSAGE_LIMIT` | optional, default `15`: messages per guest per UTC day |
+| `GUEST_GLOBAL_DAILY_MESSAGE_LIMIT` | optional, default `200`: messages across all guests per UTC day, the cap on LLM spend |
+| `GUEST_GLOBAL_DAILY_SESSION_LIMIT` | optional, default `300`: new guest sessions per UTC day, the cap on bots |
+| `GUEST_SESSION_DAYS` | optional, default `7`: how long a guest keeps their conversations |
 
 Deploy. Vercel installs from `backend/pyproject.toml` (`[project].dependencies`, kept equal
 to `requirements.txt` by `tests/unit/test_dependency_manifests.py`) and compiles every

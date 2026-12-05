@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import Depends
@@ -34,6 +35,19 @@ class _SqlAlchemyUserRepository:
         result = await self._session.execute(select(UserSchema).where(UserSchema.id == user_id))
         row = result.scalar_one_or_none()
         return _to_domain(row) if row else None
+
+    async def create(self, email: str, name: str, password_hash: str) -> User:
+        row = UserSchema(
+            email=email,
+            name=name,
+            password_hash=password_hash,
+            is_admin=False,
+            created_at=datetime.now(UTC),
+        )
+        self._session.add(row)
+        await self._session.commit()
+        await self._session.refresh(row)
+        return _to_domain(row)
 
 
 def get_user_repository(

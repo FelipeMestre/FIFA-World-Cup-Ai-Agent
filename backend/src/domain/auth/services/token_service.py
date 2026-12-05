@@ -7,13 +7,16 @@ from src.domain.auth.config import auth_settings
 from src.domain.auth.model.user import User
 
 
-def create_access_token(user: User) -> str:
+def create_access_token(
+    user: User, *, is_guest: bool = False, lifetime: timedelta | None = None
+) -> str:
     now = datetime.now(UTC)
     payload = {
         "sub": str(user.id),
         "is_admin": user.is_admin,
+        "is_guest": is_guest,
         "iat": now,
-        "exp": now + timedelta(minutes=auth_settings.EXP_MINUTES),
+        "exp": now + (lifetime or timedelta(minutes=auth_settings.EXP_MINUTES)),
     }
     return jwt.encode(payload, auth_settings.SECRET, algorithm=auth_settings.ALG)
 
