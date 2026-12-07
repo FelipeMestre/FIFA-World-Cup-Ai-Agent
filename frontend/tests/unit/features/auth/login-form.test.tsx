@@ -35,7 +35,7 @@ describe("LoginForm", () => {
     expect(loginMock).not.toHaveBeenCalled();
   });
 
-  it("submits valid credentials and redirects to / on success", async () => {
+  it("submits valid credentials and redirects to /home on success", async () => {
     loginMock.mockResolvedValueOnce(undefined);
     const user = userEvent.setup();
     render(<LoginForm />);
@@ -50,7 +50,7 @@ describe("LoginForm", () => {
         password: "local-dev-password",
       });
     });
-    expect(pushMock).toHaveBeenCalledWith("/");
+    expect(pushMock).toHaveBeenCalledWith("/home");
   });
 
   it("shows the backend's error message on invalid credentials, without redirecting", async () => {
