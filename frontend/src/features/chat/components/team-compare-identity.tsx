@@ -49,7 +49,7 @@ function AgeMixChart({ under23, over30 }: { under23: number; over30: number }) {
           );
         })}
       </svg>
-      <ul className="flex flex-col gap-ds-1">
+      <ul className="flex min-w-0 flex-1 flex-col gap-ds-1">
         {slices.map((slice) => (
           <li key={slice.label} className="flex items-center gap-ds-2 text-body-sm">
             <span
@@ -61,7 +61,7 @@ function AgeMixChart({ under23, over30 }: { under23: number; over30: number }) {
                     : "size-2 shrink-0 rounded-full bg-ink-secondary"
               }
             />
-            <span className="text-ink-muted">{slice.label}</span>
+            <span className="flex-1 whitespace-nowrap text-ink-muted">{slice.label}</span>
             <span className="font-mono text-data-sm text-ink-primary">{slice.value.toFixed(1)}%</span>
           </li>
         ))}
@@ -98,7 +98,9 @@ export function TeamCompareIdentity({ team }: { team: TeamIdentityFacts }) {
   const { squad } = team;
 
   return (
-    <div className="flex flex-col gap-ds-4">
+    // A container, so the grids below follow the width this block actually
+    // gets (side panel, mobile sheet, one half of a comparison), not the viewport.
+    <div className="@container flex flex-col gap-ds-4">
       <div className="flex items-center gap-ds-3">
         <AvatarBadge label={team.code} size={48} />
         <div className="flex min-w-0 flex-col gap-0.5">
@@ -108,7 +110,7 @@ export function TeamCompareIdentity({ team }: { team: TeamIdentityFacts }) {
         <span className="ml-auto font-mono text-data-lg">{formatRecord(team.record)}</span>
       </div>
 
-      <div className="grid grid-cols-3 gap-ds-2">
+      <div className="grid grid-cols-2 gap-ds-2 @[420px]:grid-cols-3">
         <StatChip variant="tile" label="Age" value={formatAge(squad.averageAge)} />
         <StatChip variant="tile" label="Value" value={formatMarketValue(squad.totalMarketValueEur)} />
         <StatChip variant="tile" label="Group pts" value={String(team.group.points)} />
@@ -117,7 +119,7 @@ export function TeamCompareIdentity({ team }: { team: TeamIdentityFacts }) {
         <StatChip variant="tile" label="Confederation" value={team.confederation} />
       </div>
 
-      <div className="grid grid-cols-2 gap-ds-3">
+      <div className="grid grid-cols-1 gap-ds-3 @[500px]:grid-cols-2">
         <div className="flex flex-col gap-ds-2 rounded-lg border border-border-strong bg-surface-800 p-ds-3">
           <span className="text-label-sm text-ink-muted">Age mix · {squad.rosterSize} players</span>
           <AgeMixChart under23={squad.under23Pct} over30={squad.over30Pct} />
