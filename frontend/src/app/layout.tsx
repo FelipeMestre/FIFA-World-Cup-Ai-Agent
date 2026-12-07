@@ -12,6 +12,11 @@ const bigShoulders = Big_Shoulders({
   variable: "--font-display",
   subsets: ["latin"],
   weight: ["700", "800"],
+  // next/font has no metrics to size-adjust a fallback for this face, so name
+  // condensed system fonts instead: headlines keep roughly their width while
+  // the web font loads, rather than reflowing from a regular-width fallback.
+  adjustFontFallback: false,
+  fallback: ["Impact", "Arial Narrow", "sans-serif"],
 });
 
 const archivo = Archivo({

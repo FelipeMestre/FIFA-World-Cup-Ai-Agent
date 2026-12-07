@@ -35,7 +35,9 @@ const DATASET_FACTS = ["104 matches", "48 teams", "16 host cities"];
  */
 export function DatasetStrip() {
   return (
-    <div className="hidden h-14 shrink-0 items-center gap-ds-6 border-b border-border-subtle px-ds-6 text-label-sm text-ink-muted md:flex">
+    // One line, always: facts that do not fit are cut off at the edge rather
+    // than wrapping inside the band.
+    <div className="hidden h-14 shrink-0 items-center gap-ds-6 overflow-hidden border-b border-border-subtle px-ds-6 text-label-sm whitespace-nowrap text-ink-muted md:flex">
       <span className="text-ink-primary">FIFA World Cup 2026</span>
       {DATASET_FACTS.map((fact) => (
         <span key={fact} className="flex items-center gap-ds-6">
@@ -43,7 +45,6 @@ export function DatasetStrip() {
           {fact}
         </span>
       ))}
-      <span className="ml-auto hidden lg:inline">Canada · Mexico · United States</span>
     </div>
   );
 }
@@ -91,9 +92,12 @@ export function SuggestedPrompts({
  */
 export function HomeHero({ onSelectPrompt }: { onSelectPrompt: (question: string) => void }) {
   return (
-    <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-center-safe gap-ds-6 overflow-y-auto px-ds-4 py-ds-6 md:flex-none md:overflow-visible md:px-ds-12 md:pt-0 md:pb-ds-8">
+    <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-center-safe gap-ds-6 overflow-y-auto px-ds-4 py-ds-6 md:flex-none md:overflow-visible md:px-ds-12 md:pt-0 md:pb-ds-6">
       <div className="flex w-full max-w-[920px] flex-col gap-ds-3 md:gap-ds-5">
-        <h1 className="text-heading-lg text-balance md:text-[72px] md:leading-[66px] md:font-extrabold xl:text-[96px] xl:leading-[86px]">
+        {/* Sized so each sentence holds one line from about 1024px wide: two
+            lines in all, which leaves the composer and the whole question
+            index on screen on a laptop without scrolling. */}
+        <h1 className="text-heading-lg text-balance md:text-[48px] md:leading-[46px] md:font-extrabold xl:text-[64px] xl:leading-[60px]">
           Every match, player and team.{" "}
           <span className="text-brand md:block">One question away.</span>
         </h1>

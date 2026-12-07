@@ -257,7 +257,7 @@ export function HomeShell({
 
                 {hasThread ? null : (
                   <SuggestedPrompts
-                    className="hidden px-ds-12 pt-ds-8 pb-ds-8 md:flex"
+                    className="hidden px-ds-12 pt-ds-6 pb-ds-6 md:flex"
                     onSelect={startChat}
                   />
                 )}
