@@ -111,10 +111,10 @@ function PanelToggle({
         type="button"
         onClick={collapsed ? onExpand : onCollapse}
         aria-label={collapsed ? "Expand panel" : "Collapse panel"}
-        className="focus-ring flex size-11 items-center justify-center rounded-md text-ink-secondary hover:bg-surface-800"
+        className="focus-ring pressable flex size-11 items-center justify-center rounded-md text-ink-secondary hover:bg-surface-800 hover:text-ink-primary"
       >
         <PanelLeftClose
-          className={`size-5 transition-transform duration-300 ease-in-out ${
+          className={`size-5 transition-transform duration-300 ease-ui motion-reduce:transition-none ${
             collapsed ? "rotate-180" : ""
           }`}
           aria-hidden
@@ -163,13 +163,13 @@ function DesktopDrawer({
   return (
     <div
       onTransitionEnd={handleTransitionEnd}
-      className={`flex h-full shrink-0 overflow-hidden border-l border-border-strong bg-surface-900 transition-[width] duration-300 ease-in-out motion-reduce:transition-none ${
+      className={`flex h-full shrink-0 overflow-hidden border-l border-border-strong bg-surface-900 transition-[width] duration-300 ease-ui motion-reduce:transition-none ${
         revealFromRight ? "justify-end" : "justify-start"
       } ${shellWidth}`}
     >
       <div className={`flex h-full shrink-0 ${PANEL_OPEN_WIDTH}`}>
         <PanelToggle collapsed={collapsed} onCollapse={onCollapse} onExpand={onExpand} />
-        <div className={`h-full overflow-y-auto ${PANEL_CONTENT_WIDTH}`}>{children}</div>
+        <div className={`h-full overflow-y-auto overscroll-contain ${PANEL_CONTENT_WIDTH}`}>{children}</div>
       </div>
     </div>
   );
@@ -227,6 +227,17 @@ export function SidePanel({
     };
   }, [isOpen, isDesktop, reduceMotion]);
 
+  // The mobile sheet is modal, so Escape dismisses it like its scrim does.
+  const isSheetOpen = isOpen && !isDesktop;
+  useEffect(() => {
+    if (!isSheetOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [isSheetOpen, onClose]);
+
   if (!openEntity || !data) return null;
 
   if (isDesktop) {
@@ -253,7 +264,7 @@ export function SidePanel({
   return (
     <div className="fixed inset-0 z-40">
       <div
-        className="absolute inset-0 bg-overlay-scrim"
+        className="absolute inset-0 bg-overlay-scrim transition-opacity duration-300 ease-ui starting:opacity-0"
         onClick={onClose}
         aria-hidden
       />
@@ -261,12 +272,13 @@ export function SidePanel({
         role="dialog"
         aria-modal="true"
         aria-label="Detail sheet"
-        className="absolute inset-x-0 top-10 bottom-0 flex flex-col overflow-hidden rounded-t-xl border-t border-border-strong bg-surface-900 shadow-md"
+        // Slides up from the edge it is anchored to; reduced motion keeps only the fade.
+        className="absolute inset-x-0 top-10 bottom-0 flex flex-col overflow-hidden rounded-t-xl border-t border-border-strong bg-surface-900 shadow-md transition-[translate,opacity] duration-300 ease-ui starting:opacity-0 motion-safe:starting:translate-y-full"
       >
         <div className="flex h-5 shrink-0 items-center justify-center">
           <span className="h-1 w-9 rounded-full bg-border-strong" />
         </div>
-        <div className="min-h-0 grow overflow-y-auto">
+        <div className="min-h-0 grow overflow-y-auto overscroll-contain">
           {renderPanelBody(
             openEntity,
             data,

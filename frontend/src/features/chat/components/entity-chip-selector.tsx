@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { X } from "lucide-react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Plus, X } from "lucide-react";
 
 /** Generic search-result shape every `EntityChipSelector` instance shares. */
 export interface EntityOption {
@@ -108,44 +108,52 @@ export function EntityChipSelector({
     }
   }
 
-  function handleClear(event: MouseEvent) {
+  function handleKeyDown(event: KeyboardEvent) {
+    if (event.key !== "Escape" || !open) return;
     event.stopPropagation();
-    onChange([]);
+    setOpen(false);
   }
 
-  function handleClearKeyDown(event: KeyboardEvent) {
-    if (event.key !== "Enter" && event.key !== " ") return;
-    event.preventDefault();
-    event.stopPropagation();
-    onChange([]);
-  }
-
-  const chipText = selected.length > 0 ? selected.map((option) => option.name).join(", ") : label;
+  const selectedNames = selected.map((option) => option.name).join(", ");
 
   return (
-    <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        onClick={handleOpen}
-        className="focus-ring flex h-8 items-center gap-1.5 rounded-full border border-border-strong bg-surface-700 px-ds-3 text-label-md text-ink-secondary hover:bg-surface-800 hover:cursor-pointer"
-      >
-        <span className="max-w-[220px] truncate">{chipText}</span>
-        {selected.length > 0 ? (
-          <span
-            role="button"
-            tabIndex={0}
-            onClick={handleClear}
-            onKeyDown={handleClearKeyDown}
+    <div
+      ref={containerRef}
+      onKeyDown={handleKeyDown}
+      className="relative flex min-w-0 items-center gap-ds-2"
+    >
+      {selected.length > 0 ? (
+        <span className="flex h-8 min-w-0 items-center gap-ds-1 border border-border-strong bg-surface-700 pr-ds-1 pl-ds-3 text-label-sm text-ink-primary">
+          <span className="max-w-[220px] truncate">{selectedNames}</span>
+          <button
+            type="button"
+            onClick={() => onChange([])}
             aria-label={`Clear ${label}`}
-            className="flex size-4 items-center justify-center rounded-full hover:bg-surface-900 hover:cursor-pointer"
+            className="focus-ring pressable flex size-6 shrink-0 items-center justify-center text-ink-secondary hover:bg-surface-600 hover:text-ink-primary"
           >
-            <X className="size-3" aria-hidden />
-          </span>
-        ) : null}
-      </button>
+            <X className="size-3.5" aria-hidden />
+          </button>
+        </span>
+      ) : null}
+      {isFull ? null : (
+        <button
+          type="button"
+          onClick={() => (open ? setOpen(false) : handleOpen())}
+          aria-haspopup="dialog"
+          aria-expanded={open}
+          className="focus-ring pressable flex h-8 shrink-0 items-center gap-ds-1 border border-border-subtle pr-ds-3 pl-ds-2 text-label-sm text-ink-secondary hover:border-border-strong hover:bg-surface-800 hover:text-ink-primary"
+        >
+          <Plus className="size-3.5" aria-hidden />
+          {label}
+        </button>
+      )}
 
       {open ? (
-        <div className="absolute bottom-full left-0 z-30 mb-ds-2 w-[320px] rounded-xl border border-border-strong bg-surface-800 p-ds-2 shadow-[0_24px_60px_rgba(2,3,5,0.6)]">
+        <div
+          role="dialog"
+          aria-label={placeholder}
+          className="absolute bottom-full left-0 z-30 mb-ds-2 w-[min(320px,calc(100vw-2rem))] origin-bottom-left border border-border-strong bg-surface-800 p-ds-2 shadow-md transition-[opacity,scale] duration-150 ease-ui starting:opacity-0 motion-safe:starting:scale-[0.97]"
+        >
           <label htmlFor={`entity-chip-search-${label}`} className="sr-only">
             {placeholder}
           </label>
@@ -156,7 +164,7 @@ export function EntityChipSelector({
             value={query}
             onChange={(event) => handleQueryChange(event.target.value)}
             placeholder={placeholder}
-            className="w-full rounded-lg border border-border-subtle bg-surface-900 px-ds-3 py-ds-2 text-body-md text-ink-primary placeholder:text-ink-muted focus:outline-none"
+            className="w-full border border-border-subtle bg-surface-900 px-ds-3 py-ds-2 text-body-md text-ink-primary transition-colors placeholder:text-ink-muted focus:outline-none focus-visible:border-accent-live"
           />
           <div className="mt-ds-2 max-h-[320px] overflow-y-auto overscroll-contain">
             {isSearching ? (
@@ -170,7 +178,7 @@ export function EntityChipSelector({
                     <button
                       type="button"
                       onClick={() => handleSelect(option)}
-                      className="w-full rounded-lg px-ds-2 py-ds-2 text-left text-body-sm text-ink-primary hover:bg-surface-700 hover:cursor-pointer"
+                      className="focus-ring w-full px-ds-2 py-ds-2 text-left text-body-sm text-ink-primary transition-colors hover:bg-surface-700"
                     >
                       {option.name}
                     </button>

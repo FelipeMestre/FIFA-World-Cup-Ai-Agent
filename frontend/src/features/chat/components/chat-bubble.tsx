@@ -1,35 +1,42 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Check, ChevronDown, ChevronRight, Copy, RotateCw, Wrench } from "lucide-react";
+import { Check, ChevronRight, Copy, Loader2, RotateCw } from "lucide-react";
 
 import { AssistantMark } from "@/components/shared/assistant-mark";
-import { AnswerRating } from "@/features/chat/components/answer-feedback";
+import {
+  ANSWER_ACTION_BUTTON_CLASS,
+  AnswerRating,
+} from "@/features/chat/components/answer-feedback";
 import { AssistantMarkdown } from "@/features/chat/components/assistant-markdown";
 import { useSmoothStreamText } from "@/features/chat/hooks/use-smooth-stream-text";
 import type { ChatMessage } from "@/features/chat/types";
+import { cn } from "@/lib/utils";
 
 /**
- * The visitor's own message, right-aligned on the violet-tinted user surface.
- * The flattened bottom-right corner (4px against 18px elsewhere) points the
- * bubble at its author, per HomeActive.dc.html.
+ * The visitor's question, set as the heading of its turn rather than as a
+ * chat bubble: the thread reads as a numbered Q&A transcript, the way a match
+ * report or an interview is laid out. `turn` is its 1-based place in the thread.
  */
-export function UserBubble({ children }: { children: ReactNode }) {
+export function UserQuestion({ turn, children }: { turn: number; children: ReactNode }) {
   return (
-    <div className="flex justify-end">
-      <div className="max-w-[520px] rounded-[18px] rounded-br-[4px] border border-brand/28 bg-chat-user-surface px-[18px] py-3 text-body-lg text-ink-primary">
+    <div className="flex flex-col gap-ds-2">
+      <span className="text-label-sm text-ink-muted">
+        Question {String(turn).padStart(2, "0")}
+      </span>
+      <p className="max-w-[680px] font-sans text-[20px] leading-[28px] font-medium break-words whitespace-pre-wrap text-ink-primary">
         {children}
-      </div>
+      </p>
     </div>
   );
 }
 
 /**
- * The assistant's reply (HomeActive.dc.html): an attribution row above the
- * answer, which then runs full width -- not a bubble beside the mark, so the
- * 640px-wide widgets below line up with the prose. When `metadata.matchSelector`
- * is set (the turn's question used the Match chip), a small badge renders
- * below-left of this response showing which match was picked.
+ * The assistant's reply: an attribution row above the answer, which then runs
+ * full width -- not a bubble beside the mark, so the 640px-wide widgets below
+ * line up with the prose. When `metadata.matchSelector` is set (the turn's
+ * question used the Match chip), a small badge renders below-left of this
+ * response showing which match was picked.
  */
 export function AssistantBubble({
   children,
@@ -41,18 +48,14 @@ export function AssistantBubble({
   const matchLabel = metadata?.matchSelector?.label;
 
   return (
-    <div className={`relative flex flex-col gap-3.5${matchLabel ? " pb-5" : ""}`}>
-      <div className="flex items-center gap-2.5">
-        <AssistantMark
-          size={28}
-          radius="rounded-md"
-          className="shadow-[0_4px_12px_rgba(78,142,247,0.3)]"
-        />
-        <span className="text-body-md font-semibold text-ink-primary">Scout</span>
+    <div className={`relative flex flex-col gap-ds-4${matchLabel ? " pb-5" : ""}`}>
+      <div className="flex items-center gap-ds-2">
+        <AssistantMark size={20} />
+        <span className="text-label-sm text-brand">Scout</span>
       </div>
       {children}
       {matchLabel ? (
-        <span className="absolute -bottom-2 left-0 max-w-[420px] truncate rounded-full border border-border-strong bg-surface-800 px-ds-3 py-[2px] text-label-sm text-ink-muted shadow-[0_4px_12px_rgba(2,3,5,0.4)]">
+        <span className="absolute -bottom-2 left-0 max-w-[420px] truncate border border-border-strong bg-surface-800 px-ds-3 py-[2px] text-label-sm text-ink-muted">
           {matchLabel}
         </span>
       ) : null}
@@ -78,10 +81,28 @@ export function AssistantText({
 }
 
 /**
- * Collapsed-by-default, italicized "reasoning trace" region above the final
- * content -- fills in incrementally as `reasoning_delta` events arrive,
- * matching the Claude/ChatGPT-style reasoning-trace pattern. Renders nothing
- * once there is no reasoning content.
+ * Shown from the moment a question is sent until the first reasoning, tool
+ * call or token arrives, so the wait never looks like nothing happened. The
+ * label carries the state; the dots only pulse when motion is allowed.
+ */
+export function ThinkingIndicator() {
+  return (
+    <div role="status" className="flex h-[26px] items-center gap-ds-2 text-body-md text-ink-muted">
+      <span className="flex items-center gap-ds-1" aria-hidden="true">
+        <span className="size-1.5 bg-ink-muted motion-safe:animate-thinking-dot" />
+        <span className="size-1.5 bg-ink-muted [animation-delay:160ms] motion-safe:animate-thinking-dot" />
+        <span className="size-1.5 bg-ink-muted [animation-delay:320ms] motion-safe:animate-thinking-dot" />
+      </span>
+      Thinking…
+    </div>
+  );
+}
+
+/**
+ * Collapsed-by-default "reasoning trace" region above the final content --
+ * fills in incrementally as `reasoning_delta` events arrive, matching the
+ * Claude/ChatGPT-style reasoning-trace pattern. Renders nothing once there is
+ * no reasoning content.
  */
 export function ReasoningBlock({
   content,
@@ -97,18 +118,20 @@ export function ReasoningBlock({
   }
 
   return (
-    <div className="flex max-w-[640px] flex-col gap-1 text-body-md text-ink-muted">
+    <div className="flex max-w-[640px] flex-col gap-ds-1 text-body-md text-ink-muted">
       <button
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
-        className="flex w-fit items-center gap-1 italic"
+        className="focus-ring -ml-ds-1 flex w-fit items-center gap-ds-1 px-ds-1 transition-colors duration-150 ease-out hover:text-ink-primary"
         aria-expanded={expanded}
       >
-        {expanded ? (
-          <ChevronDown className="size-3.5" aria-hidden />
-        ) : (
-          <ChevronRight className="size-3.5" aria-hidden />
-        )}
+        <ChevronRight
+          className={cn(
+            "size-3.5 transition-transform duration-150 ease-out motion-reduce:transition-none",
+            expanded && "rotate-90",
+          )}
+          aria-hidden
+        />
         {isStreaming ? "Thinking…" : "Reasoning"}
       </button>
       {expanded ? <p className="whitespace-pre-wrap italic">{content}</p> : null}
@@ -116,12 +139,28 @@ export function ReasoningBlock({
   );
 }
 
-/** Lightweight in-progress indicator while the tool-execution loop dispatches a call. */
+/** What each backend tool is doing, in the reader's words. */
+const TOOL_STATUS_LABELS: Record<string, string> = {
+  get_team_analysis: "Analyzing the team's tournament",
+  get_match_analysis: "Breaking down the match",
+  get_player_analysis: "Looking up the player",
+  get_player_comparison: "Comparing the players",
+  get_team_comparison: "Comparing the teams",
+  query_player_stats: "Querying player stats",
+  get_current_utc_time: "Checking today's date",
+};
+
+/** Falls back to the tool's own name for one this map has not caught up with. */
+function toolStatusLabel(toolName: string): string {
+  return TOOL_STATUS_LABELS[toolName] ?? `Using ${toolName.replaceAll("_", " ")}`;
+}
+
+/** In-progress line while the tool-execution loop dispatches a call. */
 export function ToolCallIndicator({ name }: { name: string }) {
   return (
-    <div className="flex items-center gap-1 text-body-md italic text-ink-muted">
-      <Wrench className="size-3.5" aria-hidden />
-      <span>Using {name}…</span>
+    <div role="status" className="flex h-[26px] items-center gap-ds-2 text-body-md text-ink-muted">
+      <Loader2 className="size-3.5 motion-safe:animate-spin" aria-hidden />
+      <span>{toolStatusLabel(name)}…</span>
     </div>
   );
 }
@@ -157,21 +196,27 @@ export function AnswerActions({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-1 text-ink-muted">
+    <div className="-ml-ds-2 flex flex-wrap items-center gap-ds-1 text-ink-muted">
       <button
         type="button"
         onClick={copy}
         aria-label={copied ? "Answer copied" : "Copy answer"}
-        className="focus-ring flex size-8 items-center justify-center rounded-md hover:bg-surface-800"
+        title="Copy"
+        className={ANSWER_ACTION_BUTTON_CLASS}
       >
-        {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+        {copied ? (
+          <Check className="size-4 text-data-positive" aria-hidden />
+        ) : (
+          <Copy className="size-4" aria-hidden />
+        )}
       </button>
       {onRegenerate ? (
         <button
           type="button"
           onClick={onRegenerate}
           aria-label="Regenerate"
-          className="focus-ring flex size-8 items-center justify-center rounded-md hover:bg-surface-800"
+          title="Regenerate"
+          className={ANSWER_ACTION_BUTTON_CLASS}
         >
           <RotateCw className="size-4" aria-hidden />
         </button>

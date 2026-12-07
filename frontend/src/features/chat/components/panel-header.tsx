@@ -36,7 +36,7 @@ export function PanelHeader({
             type="button"
             aria-label="Close sheet"
             onClick={onClose}
-            className="focus-ring flex size-11 items-center justify-center rounded-md text-ink-secondary hover:bg-surface-800"
+            className="focus-ring pressable flex size-11 items-center justify-center rounded-md text-ink-secondary hover:bg-surface-800 hover:text-ink-primary"
           >
             <X className="size-5" aria-hidden />
           </button>
@@ -49,7 +49,7 @@ export function PanelHeader({
         <button
           type="button"
           onClick={onJumpToMessage}
-          className="focus-ring shrink-0 font-semibold text-accent-live hover:text-accent-live-strong"
+          className="focus-ring shrink-0 rounded-sm font-semibold text-accent-live transition-colors duration-150 ease-out hover:text-accent-live-strong"
         >
           Jump to message
         </button>

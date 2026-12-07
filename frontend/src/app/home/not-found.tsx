@@ -13,7 +13,7 @@ export default function ConversationNotFound() {
       </p>
       <Link
         href="/home"
-        className="focus-ring rounded-full border border-border-strong bg-surface-800 px-ds-4 py-ds-2 text-label-md text-ink-primary hover:bg-surface-700"
+        className="focus-ring pressable rounded-full border border-border-strong bg-surface-800 px-ds-4 py-ds-2 text-label-md text-ink-primary hover:bg-surface-700"
       >
         Back to chat
       </Link>

@@ -9,8 +9,13 @@ import { Input } from "@/components/ui/input";
 /** Matches the backend's `comment` max length for `answer_rating`. */
 const FEEDBACK_COMMENT_MAX_LENGTH = 1000;
 
-const ICON_BUTTON_CLASS =
-  "focus-ring flex size-8 items-center justify-center rounded-md hover:bg-surface-800 aria-pressed:text-ink-primary";
+/**
+ * The icon buttons under an answer (copy, regenerate, thumbs). 44px on touch
+ * layouts, 32px with a pointer. A pressed rating fills its icon, so the state
+ * is not carried by color alone.
+ */
+export const ANSWER_ACTION_BUTTON_CLASS =
+  "focus-ring pressable flex size-11 items-center justify-center rounded-md hover:bg-surface-800 hover:text-ink-primary aria-pressed:text-ink-primary aria-pressed:[&_svg]:fill-current md:size-8";
 
 /**
  * Thumbs up / down under a finished answer. A click rates immediately; the
@@ -43,8 +48,9 @@ export function AnswerRating({ onRate }: { onRate: (value: boolean, comment?: st
         type="button"
         onClick={() => rate(true)}
         aria-label="Good answer"
+        title="Good answer"
         aria-pressed={rating === true}
-        className={ICON_BUTTON_CLASS}
+        className={ANSWER_ACTION_BUTTON_CLASS}
       >
         <ThumbsUp className="size-4" aria-hidden />
       </button>
@@ -52,8 +58,9 @@ export function AnswerRating({ onRate }: { onRate: (value: boolean, comment?: st
         type="button"
         onClick={() => rate(false)}
         aria-label="Bad answer"
+        title="Bad answer"
         aria-pressed={rating === false}
-        className={ICON_BUTTON_CLASS}
+        className={ANSWER_ACTION_BUTTON_CLASS}
       >
         <ThumbsDown className="size-4" aria-hidden />
       </button>

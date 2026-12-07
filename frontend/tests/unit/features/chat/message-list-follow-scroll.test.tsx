@@ -1,4 +1,4 @@
-import { act, fireEvent, render } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { MessageList } from "@/features/chat/components/message-list";
@@ -118,6 +118,26 @@ describe("MessageList follows the answer as it grows", () => {
 
     act(() => reportResize());
 
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "end" });
+  });
+
+  it("offers a way back to the latest message after the user scrolls up, and follows again once used", () => {
+    const { container } = renderInScrollContainer();
+    const jumpToLatest = screen.getByRole("button", { name: "Jump to latest", hidden: true });
+    expect(jumpToLatest).toHaveClass("invisible");
+
+    scrollTo(container, 0);
+    fireEvent.wheel(container, { deltaY: -120 });
+    scrollTo(container, 400);
+    expect(jumpToLatest).not.toHaveClass("invisible");
+
+    scrollIntoView.mockClear();
+    fireEvent.click(jumpToLatest);
+
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: "end", behavior: "smooth" });
+    expect(jumpToLatest).toHaveClass("invisible");
+    scrollIntoView.mockClear();
+    act(() => reportResize());
     expect(scrollIntoView).toHaveBeenCalledWith({ block: "end" });
   });
 });

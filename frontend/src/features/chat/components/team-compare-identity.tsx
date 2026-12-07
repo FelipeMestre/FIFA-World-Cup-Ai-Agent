@@ -22,7 +22,7 @@ function AgeMixChart({ under23, over30 }: { under23: number; over30: number }) {
   const slices = [
     { label: "Under 23", value: under23, color: "var(--color-accent-live)" },
     { label: "23–30", value: remainder, color: "var(--color-ink-secondary)" },
-    { label: "Over 30", value: over30, color: "var(--color-brand)" },
+    { label: "Over 30", value: over30, color: "var(--color-data-neutral)" },
   ];
   let offset = 0;
 
@@ -49,7 +49,7 @@ function AgeMixChart({ under23, over30 }: { under23: number; over30: number }) {
           );
         })}
       </svg>
-      <ul className="flex flex-col gap-ds-1">
+      <ul className="flex min-w-0 flex-1 flex-col gap-ds-1">
         {slices.map((slice) => (
           <li key={slice.label} className="flex items-center gap-ds-2 text-body-sm">
             <span
@@ -57,11 +57,11 @@ function AgeMixChart({ under23, over30 }: { under23: number; over30: number }) {
                 slice.label === "Under 23"
                   ? "size-2 shrink-0 rounded-full bg-accent-live"
                   : slice.label === "Over 30"
-                    ? "size-2 shrink-0 rounded-full bg-brand"
+                    ? "size-2 shrink-0 bg-data-neutral"
                     : "size-2 shrink-0 rounded-full bg-ink-secondary"
               }
             />
-            <span className="text-ink-muted">{slice.label}</span>
+            <span className="flex-1 whitespace-nowrap text-ink-muted">{slice.label}</span>
             <span className="font-mono text-data-sm text-ink-primary">{slice.value.toFixed(1)}%</span>
           </li>
         ))}
@@ -98,7 +98,9 @@ export function TeamCompareIdentity({ team }: { team: TeamIdentityFacts }) {
   const { squad } = team;
 
   return (
-    <div className="flex flex-col gap-ds-4">
+    // A container, so the grids below follow the width this block actually
+    // gets (side panel, mobile sheet, one half of a comparison), not the viewport.
+    <div className="@container flex flex-col gap-ds-4">
       <div className="flex items-center gap-ds-3">
         <AvatarBadge label={team.code} size={48} />
         <div className="flex min-w-0 flex-col gap-0.5">
@@ -108,16 +110,27 @@ export function TeamCompareIdentity({ team }: { team: TeamIdentityFacts }) {
         <span className="ml-auto font-mono text-data-lg">{formatRecord(team.record)}</span>
       </div>
 
-      <div className="grid grid-cols-3 gap-ds-2">
+      <div className="grid grid-cols-2 gap-ds-2 @[420px]:grid-cols-3">
         <StatChip variant="tile" label="Age" value={formatAge(squad.averageAge)} />
         <StatChip variant="tile" label="Value" value={formatMarketValue(squad.totalMarketValueEur)} />
         <StatChip variant="tile" label="Group pts" value={String(team.group.points)} />
         <StatChip variant="tile" label="FIFA rank" value={dash(team.fifaRankingPreTournament)} />
-        <StatChip variant="tile" label="Manager" value={team.managerName ?? "—"} />
-        <StatChip variant="tile" label="Confederation" value={team.confederation} />
+        {/* Names, not measurements: set in the display face, not the mono one. */}
+        <StatChip
+          variant="tile"
+          label="Manager"
+          value={team.managerName ?? "—"}
+          valueClassName="text-heading-md"
+        />
+        <StatChip
+          variant="tile"
+          label="Confederation"
+          value={team.confederation}
+          valueClassName="text-heading-md"
+        />
       </div>
 
-      <div className="grid grid-cols-2 gap-ds-3">
+      <div className="grid grid-cols-1 gap-ds-3 @[500px]:grid-cols-2">
         <div className="flex flex-col gap-ds-2 rounded-lg border border-border-strong bg-surface-800 p-ds-3">
           <span className="text-label-sm text-ink-muted">Age mix · {squad.rosterSize} players</span>
           <AgeMixChart under23={squad.under23Pct} over30={squad.over30Pct} />

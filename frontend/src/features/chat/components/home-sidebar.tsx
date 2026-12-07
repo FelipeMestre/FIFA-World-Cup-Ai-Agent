@@ -1,3 +1,4 @@
+import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import {
   ArrowLeftRight,
@@ -8,17 +9,20 @@ import {
   LogOut,
   MessageCircle,
   Pencil,
+  Plus,
   Route,
   ShieldCheck,
   UserRound,
   Users,
   Volleyball,
+  X,
 } from "lucide-react";
 
 import { AssistantMark } from "@/components/shared/assistant-mark";
 import { initialsFromName } from "@/features/auth/initials";
 import { groupConversations } from "@/features/chat/group-conversations";
 import type { ConversationSummary } from "@/features/chat/types";
+import { cn } from "@/lib/utils";
 
 /**
  * The backend's `icon` is a semantic category key
@@ -56,52 +60,70 @@ function CategoryGlyph({ icon, className }: { icon: string | null; className: st
   }
 }
 
+const ICON_BUTTON_CLASS =
+  "focus-ring pressable flex size-10 shrink-0 items-center justify-center text-ink-secondary hover:bg-surface-800 hover:text-ink-primary";
+
+const subscribeToNothing = () => () => {};
+
+/** "⌘" on Apple platforms, "Ctrl" elsewhere. The server and the first client
+ * render say "Ctrl"; Apple devices correct it right after hydration.
+ */
+function useShortcutModifier(): string {
+  const isApple = useSyncExternalStore(
+    subscribeToNothing,
+    () => /Mac|iPhone|iPad/.test(navigator.platform),
+    () => false,
+  );
+  return isApple ? "⌘" : "Ctrl";
+}
+
 function ConversationRow({
   conversation,
   isActive,
   onRename,
+  onNavigate,
 }: {
   conversation: ConversationSummary;
   isActive: boolean;
   onRename: (conversation: ConversationSummary) => void;
+  onNavigate: () => void;
 }) {
+  const title = conversation.title || "New chat";
+  const glyphClass = cn("size-4 shrink-0", isActive ? "text-ink-primary" : "text-ink-muted");
+
   return (
+    // The open conversation is marked by a rule on its leading edge as well
+    // as by its fill, so the state does not rest on a shade of black alone.
     <div
-      className={
-        isActive
-          ? "group flex h-10 items-center gap-0.5 rounded-md bg-surface-800 pr-2"
-          : "group flex h-10 items-center gap-0.5 rounded-md pr-2 hover:bg-surface-800"
-      }
+      className={cn(
+        "group flex h-11 items-center gap-0.5 border-l-2 pr-ds-1 transition-colors duration-150 ease-out md:h-10",
+        isActive ? "border-ink-primary bg-surface-800" : "border-transparent hover:bg-surface-900",
+      )}
     >
       <Link
         href={`/home/${conversation.id}`}
-        className={
-          isActive
-            ? "focus-ring flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 text-body-md text-ink-primary"
-            : "focus-ring flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 text-body-md text-ink-secondary"
-        }
+        onClick={onNavigate}
+        title={title}
+        aria-current={isActive ? "page" : undefined}
+        className={cn(
+          "focus-ring flex h-full min-w-0 flex-1 items-center gap-ds-3 px-ds-3 text-body-md transition-colors duration-150 ease-out",
+          isActive ? "font-medium text-ink-primary" : "text-ink-secondary group-hover:text-ink-primary",
+        )}
       >
         {conversation.isGenerating ? (
-          <Loader2
-            className={isActive ? "size-4 shrink-0 animate-spin text-brand" : "size-4 shrink-0 animate-spin text-ink-muted"}
-            aria-hidden="true"
-          />
+          <Loader2 className={cn(glyphClass, "motion-safe:animate-spin")} aria-hidden="true" />
         ) : (
-          <CategoryGlyph
-            icon={conversation.icon}
-            className={isActive ? "size-4 shrink-0 text-brand" : "size-4 shrink-0 text-ink-muted"}
-          />
+          <CategoryGlyph icon={conversation.icon} className={glyphClass} />
         )}
-        <span className="flex-1 truncate">{conversation.title || "New chat"}</span>
-        {conversation.isGenerating ? (
-          <span className="sr-only">Generating a reply</span>
-        ) : null}
+        <span className="flex-1 truncate">{title}</span>
+        {conversation.isGenerating ? <span className="sr-only">Generating a reply</span> : null}
       </Link>
+      {/* Revealed on hover or keyboard focus; always shown where there is no hover. */}
       <button
         type="button"
         aria-label={`Rename ${conversation.title || "chat"}`}
         onClick={() => onRename(conversation)}
-        className="hover:cursor-pointer focus-ring flex size-8 shrink-0 items-center justify-center rounded-md text-ink-muted opacity-0 hover:bg-surface-700 hover:text-ink-primary group-hover:opacity-100 group-focus-within:opacity-100"
+        className="focus-ring pressable flex size-8 shrink-0 items-center justify-center text-ink-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-surface-600 hover:text-ink-primary [@media(hover:none)]:opacity-100"
       >
         <Pencil className="size-3.5" aria-hidden />
       </button>
@@ -114,35 +136,54 @@ function ConversationGroup({
   conversations,
   activeId,
   onRename,
+  onNavigate,
 }: {
   label: string;
   conversations: ConversationSummary[];
   activeId: string | null;
   onRename: (conversation: ConversationSummary) => void;
+  onNavigate: () => void;
 }) {
   if (conversations.length === 0) {
     return null;
   }
 
   return (
-    <div className="flex flex-col gap-0.5 px-2.5">
-      <span className="px-2.5 pb-1.5 text-label-sm">{label}</span>
+    <div className="flex flex-col gap-0.5">
+      <span className="px-ds-3 pb-ds-1 text-label-sm text-ink-muted">{label}</span>
       {conversations.map((conversation) => (
         <ConversationRow
           key={conversation.id}
           conversation={conversation}
           isActive={conversation.id === activeId}
           onRename={onRename}
+          onNavigate={onNavigate}
         />
       ))}
     </div>
   );
 }
 
+/** Row-shaped placeholders while the first page of conversations loads. */
+function ConversationListSkeleton() {
+  return (
+    <div role="status" className="flex flex-col gap-ds-1">
+      <span className="sr-only">Loading conversations…</span>
+      {["w-3/4", "w-1/2", "w-2/3"].map((width) => (
+        <div key={width} className="flex h-10 items-center gap-ds-3 px-ds-3" aria-hidden="true">
+          <div className="size-4 shrink-0 bg-surface-700 motion-safe:animate-pulse" />
+          <div className={cn("h-3 bg-surface-700 motion-safe:animate-pulse", width)} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /**
- * The conversations sidebar (AppSidebar.dc.html): branding, new chat,
- * grouped history, dataset counts and the profile row. Desktop only --
- * the mobile artboards have no sidebar.
+ * The conversations sidebar (AppSidebar.dc.html): branding, new chat, grouped
+ * history and the profile row. A fixed column on desktop; on mobile the same
+ * element is a drawer that slides in from the left over a scrim, opened from
+ * the top bar.
  */
 export function HomeSidebar({
   conversations,
@@ -151,6 +192,9 @@ export function HomeSidebar({
   loadError,
   userName,
   isAdmin,
+  isGuest,
+  isMobileOpen,
+  onMobileClose,
   onNewChat,
   onRename,
   onLogout,
@@ -161,111 +205,132 @@ export function HomeSidebar({
   loadError: string | null;
   userName: string;
   isAdmin: boolean;
-  onNewChat?: () => void;
+  /** A guest session has nothing to log out of: doing so would only drop
+   * its conversations. It gets a way to sign in instead.
+   */
+  isGuest: boolean;
+  isMobileOpen: boolean;
+  onMobileClose: () => void;
+  onNewChat: () => void;
   onRename: (conversation: ConversationSummary) => void;
   onLogout: () => void;
 }) {
   const grouped = groupConversations(conversations);
   const isEmpty = !isLoading && conversations.length === 0 && loadError === null;
   const initials = initialsFromName(userName);
+  const shortcutModifier = useShortcutModifier();
 
   return (
-        <aside
-          className="hidden w-[264px] shrink-0 border-r border-border-subtle bg-surface-900 md:flex md:flex-col"
-          aria-label="Conversations"
-        >
-          <div className="flex min-h-0 grow flex-col gap-5 p-5 pt-6">
-              <div className="flex items-center gap-2.5 px-1.5">
-                <AssistantMark size={32} radius="rounded-md" />
-                <div className="flex flex-col">
-                  <span className="text-heading-md">World Cup AI Scout</span>
-                  <span className="text-label-sm text-ink-muted">2026 edition</span>
-                </div>
-              </div>
+    <>
+      <div
+        aria-hidden="true"
+        onClick={onMobileClose}
+        className={cn(
+          "fixed inset-0 z-40 bg-overlay-scrim transition-opacity duration-300 ease-ui md:hidden",
+          isMobileOpen ? "opacity-100" : "pointer-events-none opacity-0",
+        )}
+      />
+      <aside
+        aria-label="Conversations"
+        className={cn(
+          // `invisible` (not just off-screen) keeps the closed drawer out of
+          // the tab order and away from screen readers.
+          "fixed inset-y-0 left-0 z-50 flex w-[min(86vw,320px)] shrink-0 flex-col border-r border-border-subtle bg-surface-950 transition-[translate,visibility] duration-300 ease-ui motion-reduce:transition-none",
+          isMobileOpen ? "translate-x-0" : "invisible -translate-x-full",
+          "md:visible md:static md:z-auto md:w-[264px] md:translate-x-0 md:transition-none",
+        )}
+      >
+        <div className="flex min-h-0 grow flex-col gap-ds-5 p-ds-4 pt-ds-3">
+          <div className="flex h-8 items-center gap-ds-3">
+            <AssistantMark size={32} />
+            <div className="flex min-w-0 flex-1 flex-col">
+              <span className="truncate text-heading-sm">World Cup AI Scout</span>
+              <span className="text-label-sm text-ink-muted">2026 edition</span>
+            </div>
+            <button
+              type="button"
+              aria-label="Close conversations"
+              onClick={onMobileClose}
+              className={cn(ICON_BUTTON_CLASS, "md:hidden")}
+            >
+              <X className="size-5" aria-hidden />
+            </button>
+          </div>
+          <button
+            type="button"
+            onClick={onNewChat}
+            className="focus-ring pressable flex h-11 shrink-0 items-center gap-ds-3 border border-border-strong px-ds-3 text-label-sm text-ink-primary hover:bg-surface-800"
+          >
+            <Plus className="size-4" strokeWidth={2} aria-hidden="true" />
+            <span className="flex-1 text-left">New chat</span>
+            <kbd className="hidden font-mono text-[11px] leading-4 font-medium text-ink-muted md:inline">
+              {shortcutModifier} K
+            </kbd>
+          </button>
+          <nav
+            aria-label="Previous chats"
+            className="flex min-h-0 flex-1 flex-col gap-ds-4 overflow-y-auto overscroll-contain"
+          >
+            {isLoading && <ConversationListSkeleton />}
+            {loadError && <p className="px-ds-3 text-body-sm text-ink-muted">{loadError}</p>}
+            {isEmpty && (
+              <p className="px-ds-3 text-body-sm text-ink-muted">
+                Your chats will show up here.
+              </p>
+            )}
+            <ConversationGroup
+              label="Today"
+              conversations={grouped.today}
+              activeId={activeId}
+              onRename={onRename}
+              onNavigate={onMobileClose}
+            />
+            <ConversationGroup
+              label="Earlier"
+              conversations={grouped.earlier}
+              activeId={activeId}
+              onRename={onRename}
+              onNavigate={onMobileClose}
+            />
+          </nav>
+          <div className="-mx-ds-4 -mb-ds-4 flex h-14 shrink-0 items-center gap-ds-3 border-t border-border-subtle px-ds-4">
+            <div className="flex size-8 shrink-0 items-center justify-center border border-border-strong font-display text-[15px] leading-none font-bold text-ink-primary uppercase">
+              {initials}
+            </div>
+            <span className="min-w-0 flex-1 truncate text-body-md text-ink-secondary">
+              {userName}
+            </span>
+            {isAdmin ? (
+              <Link
+                href="/identity-links"
+                aria-label="Admin"
+                title="Admin"
+                className={ICON_BUTTON_CLASS}
+              >
+                <ShieldCheck className="size-[18px]" aria-hidden="true" />
+              </Link>
+            ) : null}
+            {isGuest ? (
+              <Link
+                href="/login"
+                className="focus-ring pressable flex h-10 shrink-0 items-center px-ds-3 text-label-sm text-ink-secondary hover:bg-surface-800 hover:text-ink-primary"
+              >
+                Sign in
+              </Link>
+            ) : (
               <button
                 type="button"
-                onClick={onNewChat}
-                className="focus-ring flex h-11 items-center gap-2.5 rounded-lg border border-border-strong bg-surface-800 px-3 text-body-md font-semibold text-ink-primary hover:bg-surface-700 hover:cursor-pointer"
+                aria-label="Log out"
+                title="Log out"
+                onClick={onLogout}
+                className={ICON_BUTTON_CLASS}
               >
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 20 20"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="square"
-                  aria-hidden="true"
-                >
-                  <path d="M10 4v12M4 10h12" />
-                </svg>
-                <span className="flex-1 text-left">New chat</span>
-                <span className="rounded border border-border-strong px-1.5 text-label-sm text-ink-muted">⌘K</span>
+                <LogOut className="size-[18px]" aria-hidden="true" />
               </button>
-              <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
-                {isLoading && (
-                  <p className="px-5 text-label-sm text-ink-muted">Loading conversations…</p>
-                )}
-                {loadError && (
-                  <p className="px-5 text-label-sm text-ink-muted">{loadError}</p>
-                )}
-                {isEmpty && (
-                  <p className="px-5 text-label-sm text-ink-muted">No conversations yet</p>
-                )}
-                <ConversationGroup
-                  label="Today"
-                  conversations={grouped.today}
-                  activeId={activeId}
-                  onRename={onRename}
-                />
-                <ConversationGroup
-                  label="Earlier"
-                  conversations={grouped.earlier}
-                  activeId={activeId}
-                  onRename={onRename}
-                />
-              </div>
-              <div className="rounded-lg border border-border-subtle bg-surface-800 p-3.5 shadow-[inset_0_1px_0_rgba(244,246,249,0.04)]">
-                <span className="text-label-sm">Dataset</span>
-                <div className="mt-2.5 grid grid-cols-3 gap-2">
-                  <div className="flex flex-col items-center">
-                    <span className="text-data-lg">104</span>
-                    <span className="text-label-sm text-ink-muted">matches</span>
-                  </div>
-                  <div className="flex flex-col items-center">
-                    <span className="text-data-lg">48</span>
-                    <span className="text-label-sm text-ink-muted">teams</span>
-                  </div>
-                  <div className="flex flex-col items-center">
-                    <span className="text-data-lg">16</span>
-                    <span className="text-label-sm text-ink-muted">cities</span>
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-2.5 px-1.5">
-                <div className="flex size-8 items-center justify-center rounded-full border border-border-strong bg-surface-700 text-heading-sm">
-                  {initials}
-                </div>
-                <span className="flex-1 truncate text-body-md text-ink-secondary">{userName}</span>
-                {isAdmin ? (
-                  <Link
-                    href="/identity-links"
-                    aria-label="Identity link review"
-                    className="focus-ring flex size-10 items-center justify-center rounded-lg border border-border-strong bg-surface-800 text-ink-secondary hover:bg-surface-700"
-                  >
-                    <ShieldCheck className="size-[18px]" aria-hidden="true" />
-                  </Link>
-                ) : null}
-                <button
-                  type="button"
-                  aria-label="Log out"
-                  onClick={onLogout}
-                  className="focus-ring size-10 rounded-lg border border-border-strong bg-surface-800 text-ink-secondary hover:bg-surface-700 hover:cursor-pointer"
-                >
-                  <LogOut className="mx-auto size-[18px]" aria-hidden="true" />
-                </button>
-              </div>
+            )}
           </div>
-        </aside>
+        </div>
+      </aside>
+    </>
   );
 }

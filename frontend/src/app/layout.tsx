@@ -1,5 +1,5 @@
-import type { Metadata } from "next";
-import { IBM_Plex_Mono, IBM_Plex_Sans, Space_Grotesk } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Archivo, Big_Shoulders, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 
 // @next-codemod-ignore Cache Components adoption: this segment temporarily allows blocking.
@@ -7,13 +7,19 @@ import "./globals.css";
 // See: https://nextjs.org/docs/app/guides/migrating-to-cache-components
 export const instant = false;
 
-const spaceGrotesk = Space_Grotesk({
+// Condensed capitals for display type: the scoreboard voice (see globals.css).
+const bigShoulders = Big_Shoulders({
   variable: "--font-display",
   subsets: ["latin"],
-  weight: ["500", "600", "700"],
+  weight: ["700", "800"],
+  // next/font has no metrics to size-adjust a fallback for this face, so name
+  // condensed system fonts instead: headlines keep roughly their width while
+  // the web font loads, rather than reflowing from a regular-width fallback.
+  adjustFontFallback: false,
+  fallback: ["Impact", "Arial Narrow", "sans-serif"],
 });
 
-const plexSans = IBM_Plex_Sans({
+const archivo = Archivo({
   variable: "--font-sans",
   subsets: ["latin"],
   weight: ["400", "500", "600"],
@@ -26,15 +32,21 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Football Ai Scout",
+  title: "World Cup AI Scout",
   description: "FIFA World Cup 2026 stats assistant",
+};
+
+// Tints the mobile browser chrome to the page surface (surface-950).
+export const viewport: Viewport = {
+  themeColor: "#07080a",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${spaceGrotesk.variable} ${plexSans.variable} ${plexMono.variable} h-full antialiased`}
+      className={`${bigShoulders.variable} ${archivo.variable} ${plexMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-surface-950 text-ink-primary font-sans">
         {children}
