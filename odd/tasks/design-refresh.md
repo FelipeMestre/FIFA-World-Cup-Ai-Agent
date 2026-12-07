@@ -11,6 +11,7 @@ Branch: `feature/design-refresh` · Delivery: `ask-on-risk` · Runner: `cd front
 - **S4** Follow `AGENTS.md`: Tailwind utilities on the `ds-*` scale, shadcn components before custom CSS, feature architecture, files under 400 lines, Next.js 16 docs.
 - **S5** Done means: own `feature/` branch, conventional commits, `npx vitest run` and lint pass, each screen verified in the browser, before/after captures with a short summary. No push, PR, merge or deploy.
 - **S6** Constraints: minimum real chat messages (OpenRouter key, 15 guest messages a day), never `pytest -m llm_eval`, never backend tests against the dev database.
+- **S7** (replaces the look delivered for S2) "otro diseño que sea más radical, y que se vea más premium, con los bordes de los divs más rectos, 'menos claude'. Incluso quizas con mejores colores de los actuales"
 
 ## Tasks
 
@@ -20,6 +21,7 @@ Branch: `feature/design-refresh` · Delivery: `ask-on-risk` · Runner: `cd front
 - [x] **T4** (S3) Thread while the answer arrives: thinking status, readable tool status, jump to latest, answer action states. Route: inline. Commit `f266792`.
 - [x] **T5** (S2, S3) Sign-in page, side panel sheet, widget footer, team panel clipping. Route: inline. Commits `68feb36`, `f25ed73`.
 - [x] **T6** (S1, S5) Browser verification per screen and before/after captures. Guest screens verified; admin screens pending (see L4, L7).
+- [x] **T7** (S2, S7) Second direction after the first was rejected: the "Matchday" theme (palette, type, zero radius), a left-aligned empty state, the thread as a numbered transcript. Route: inline. Branch `feature/design-matchday`.
 
 ## Log
 
@@ -48,3 +50,7 @@ Branch: `feature/design-refresh` · Delivery: `ask-on-risk` · Runner: `cd front
   - A real widget inside a live thread, and the side panel opened from it: the test stack's dataset is empty (the match picker returns no results) and the one real question ended in the backend's "could not resolve" fallback. Widgets and the panel were checked with sample data on `/design-preview`.
   - Light mode does not exist (single dark theme by design); none was added.
 - **L8** (2026-12-07) Admin screens checked after all, on branch `feature/guest-sign-in`: `/identity-links` and `/sync-jobs` opened at 1440x900 signed in as an admin seeded into a throwaway database (own backend on port 8300, own Postgres and Redis containers). Both render correctly with the shared `Button`, the dark native file input and the corrected header name; lists were empty, so rows, dialogs and running jobs were not seen. This closes the first item of L7.
+- **L9** (2026-12-07, user, verbatim) "No me gustó el rediseño. Dame otro diseño que sea más radical, y que se vea más premium, con los bordes de los divs más rectos, 'menos claude'. Incluso quizas con mejores colores de los actuales"
+- **L10** (2026-12-07) Second direction, on `feature/design-matchday` (stacked on `feature/guest-sign-in`). The interaction work from the first pass stays; the visual layer is replaced. References viewed: Opta Analyst (condensed capitals, score strip, dense tables) and FotMob (true-black base; its rounded cards rejected). Contract in `.tastemaker/style-lock.md`.
+- **L11** (2026-12-07) Found while building it, present on `main`: `cn` (the `cn` package) read the project's type-scale classes as colors, so `cn("text-data-lg text-ink-primary")` returned `text-ink-primary`. Stat values never got the mono face and sidebar rows never got their body size. Fixed in `frontend/src/lib/utils.ts` with a test that failed first. Also fixed: the panel's "From:" line was empty for replayed answers (it read the answer's first part, a widget); it now names the question.
+- **L12** (2026-12-07) Evidence for T7: `npx vitest run` 35 files, 192 tests passing; `npx eslint` 17 errors and 26 warnings, unchanged from `main`; `npx tsc --noEmit` clean. Contrast matrix: every text pair at 4.5:1 or more, `border-strong` at 3.11 to 3.47 on every surface (it was 1.67 to 1.98). Browser, own dev server against a throwaway backend seeded with sample conversations: empty state, thread with widgets, side panel, sign-in, widget and panel preview, both admin screens at 1440x900; empty state, thread and drawer at 375x812. No real chat message was sent. Scans: one icon family, one motion engine; the motion scan's only high finding is `ease-in-out` on the looping thinking marks, kept on purpose. Not run: `next build`. Not seen: a live streamed answer in this theme (no backend with a worker was available).

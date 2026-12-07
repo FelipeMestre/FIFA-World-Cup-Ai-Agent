@@ -50,17 +50,20 @@ Applied to Login, Main, HomeActive, HomePanel, AppSidebar and the four widgets. 
 - Primary buttons: `brand` fill with a soft violet glow shadow.
 - Candidates to add as tokens: `radius-2xl: 16px`, glow and highlight shadows.
 
-## Design refresh (December 2026)
+## Matchday theme (December 2026)
 
-Implemented in `frontend/` on top of the canvas; where it differs from the premium layer above, this section wins.
+The implemented look. Where it differs from the sections above, this one wins; `tokens.json` and the artboards still describe the earlier "Owl Night" canvas and remain a reference for layout and data shape only. The full contract, with every measured contrast pair, is in `.tastemaker/style-lock.md`; the tokens are in `frontend/src/app/globals.css`.
 
-- No ambient glows and no glow shadows on buttons. Violet stays on the assistant mark, the one primary action (send, sign in) and the closing phrase of the home headline.
-- One composer for the empty state and the active thread. It grows with the text, keeps the match chip visible while its match is being sent, and stays usable while an answer streams.
-- Controls: hover and selected follow the surface ladder (800 → 700 → 600), pressed scales to 0.96 (`.pressable`, shadcn `Button`), state changes ease over 150ms. All movement sits behind `prefers-reduced-motion`.
-- While an answer arrives: a "Thinking…" status until the first output, the running tool named in plain words, and a "Jump to latest" control once the reader scrolls up.
-- Mobile: the top bar names the open thread and opens the sidebar as a drawer; the composer docks to the bottom edge.
-- Removed for having no job or no data behind them: the hero eyebrow pill, the "Tournament data up to date" status, the sidebar dataset card, the disabled SSO button and the "Forgot password?" text.
-- The team panel's grids follow the width of their container (side panel, mobile sheet, comparison column) instead of the viewport.
+- **Direction**: a broadcast scoreboard crossed with a matchday programme. Structure comes from hairlines, not from filled floating cards.
+- **Colors**: warm black surfaces and ivory ink on one neutral ramp. Sun gold (`brand`) replaces violet for the assistant and the one primary action. Celeste (`accent-live`) replaces blue for series A, links and the focus ring. Series B stays `ink-secondary`.
+- **Fonts**: Big Shoulders in capitals for display and headings, Archivo for prose and labels, IBM Plex Mono for the smallest label and every measured number. Prose and questions are never set in capitals.
+- **Shape**: no rounded corners anywhere, enforced in the base layer. Surfaces are flat; only layers floating over content cast a shadow. No glows.
+- **Thread**: a numbered question-and-answer transcript, not chat bubbles. One composer for the empty state and the thread; it keeps the match chip visible while its match is being sent and stays usable while an answer streams.
+- **Empty state**: left-aligned headline, a strip stating what the dataset covers, a square command bar, a numbered index of example questions whose cells share hairlines.
+- **While an answer arrives**: a "Thinking…" status until the first output, the running tool named in plain words, and a "Jump to latest" control once the reader scrolls up.
+- **Controls**: hover and selected follow the surface ladder, pressed scales to 0.96, state changes ease over 150ms, all movement sits behind `prefers-reduced-motion`. Control boundaries (`border-strong`) measure at least 3:1 on every surface.
+- **Mobile**: the top bar names the open thread and opens the sidebar as a drawer; the composer docks to the bottom edge.
+- **Class names**: merge them with `cn` from `@/lib/utils`. It knows the type scale; the bare `cn` package reads `text-data-lg` as a color and drops it.
 
 ## Widget contract
 
