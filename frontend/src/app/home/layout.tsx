@@ -27,7 +27,11 @@ async function AuthedHomeShell({ children }: { children: ReactNode }) {
   }
   const user = await getCurrentUser();
   return (
-    <HomeShell userName={user?.name ?? "Your name"} isAdmin={user?.is_admin ?? false}>
+    <HomeShell
+      userName={user?.name ?? "Your name"}
+      isAdmin={user?.is_admin ?? false}
+      isGuest={user?.is_guest ?? false}
+    >
       {children}
     </HomeShell>
   );

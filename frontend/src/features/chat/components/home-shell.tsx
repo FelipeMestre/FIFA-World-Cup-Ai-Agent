@@ -38,10 +38,12 @@ export function HomeShell({
   children,
   userName,
   isAdmin,
+  isGuest,
 }: {
   children?: ReactNode;
   userName: string;
   isAdmin: boolean;
+  isGuest: boolean;
 }) {
   const router = useRouter();
   const params = useParams();
@@ -182,6 +184,7 @@ export function HomeShell({
             loadError={conversationList.loadError}
             userName={userName}
             isAdmin={isAdmin}
+            isGuest={isGuest}
             isMobileOpen={isSidebarOpen}
             onMobileClose={() => setIsSidebarOpen(false)}
             onNewChat={startNewChat}

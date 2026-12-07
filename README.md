@@ -249,6 +249,7 @@ Upload payloads travel through Redis as bytes in the job arguments, because API 
 2. The Route Handler calls `POST /api/v1/auth/guest`. The backend checks the daily cap on new guest sessions, creates a throwaway `Guest` user with an unusable random password, and returns a 7-day JWT with `is_guest: true`.
 3. The Route Handler stores the token in the same httpOnly cookie a login uses and redirects back to the page (only in-app paths are accepted, so it cannot become an open redirect).
 4. Every message a guest sends spends one unit of two daily budgets kept in Redis: per guest (`GUEST_DAILY_MESSAGE_LIMIT`, default 15) and across all guests (`GUEST_GLOBAL_DAILY_MESSAGE_LIMIT`, default 200). Past either, the backend answers `429` before persisting anything, and the chat shows the message. Registered users have no limit.
+5. A guest sees "Sign in" in the sidebar instead of "Log out" (`GET /api/v1/auth/me` returns `is_guest`, read from the token). It opens `/login` without ending the guest session, so coming back without signing in keeps the conversations. `src/proxy.ts` lets a guest through to `/login` by reading the token's `is_guest` claim, unverified, and still sends a registered user to `/home`.
 
 ### 4. Login
 

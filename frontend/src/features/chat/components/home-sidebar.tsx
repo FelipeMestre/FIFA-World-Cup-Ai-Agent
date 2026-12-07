@@ -190,6 +190,7 @@ export function HomeSidebar({
   loadError,
   userName,
   isAdmin,
+  isGuest,
   isMobileOpen,
   onMobileClose,
   onNewChat,
@@ -202,6 +203,10 @@ export function HomeSidebar({
   loadError: string | null;
   userName: string;
   isAdmin: boolean;
+  /** A guest session has nothing to log out of: doing so would only drop
+   * its conversations. It gets a way to sign in instead.
+   */
+  isGuest: boolean;
   isMobileOpen: boolean;
   onMobileClose: () => void;
   onNewChat: () => void;
@@ -303,15 +308,24 @@ export function HomeSidebar({
                 <ShieldCheck className="size-[18px]" aria-hidden="true" />
               </Link>
             ) : null}
-            <button
-              type="button"
-              aria-label="Log out"
-              title="Log out"
-              onClick={onLogout}
-              className={ICON_BUTTON_CLASS}
-            >
-              <LogOut className="size-[18px]" aria-hidden="true" />
-            </button>
+            {isGuest ? (
+              <Link
+                href="/login"
+                className="focus-ring pressable flex h-10 shrink-0 items-center rounded-md px-ds-3 text-label-md text-ink-secondary hover:bg-surface-800 hover:text-ink-primary"
+              >
+                Sign in
+              </Link>
+            ) : (
+              <button
+                type="button"
+                aria-label="Log out"
+                title="Log out"
+                onClick={onLogout}
+                className={ICON_BUTTON_CLASS}
+              >
+                <LogOut className="size-[18px]" aria-hidden="true" />
+              </button>
+            )}
           </div>
         </div>
       </aside>
