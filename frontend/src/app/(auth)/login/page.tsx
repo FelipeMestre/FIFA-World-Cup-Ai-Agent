@@ -37,7 +37,7 @@ export default function LoginPage() {
       </svg>
 
       <div className="relative flex flex-col items-center gap-ds-3 text-center">
-        <AssistantMark size={56} radius="rounded-xl" />
+        <AssistantMark size={56} />
         <h1 className="text-display-md tracking-[-0.02em]">Sign in</h1>
         <p className="max-w-[360px] text-body-md text-pretty text-ink-secondary">
           For registered World Cup AI Scout accounts. No account needed to try the app.

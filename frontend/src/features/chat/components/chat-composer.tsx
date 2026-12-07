@@ -75,7 +75,14 @@ export function ChatComposer({
         isCentered && "md:bg-transparent md:px-ds-12 md:py-0 md:before:hidden",
       )}
     >
-      <div className="mx-auto flex w-full max-w-[760px] flex-col rounded-2xl border border-border-strong bg-surface-800 shadow-md inset-shadow-highlight transition-[border-color,box-shadow] duration-150 ease-out focus-within:border-accent-live/70 focus-within:ring-3 focus-within:ring-accent-live/20">
+      <div
+        className={cn(
+          // A flat, square command bar. Focus thickens its frame from one
+          // hairline to two in the focus color, with no glow.
+          "mx-auto flex w-full max-w-[760px] flex-col border border-border-strong bg-surface-900 transition-[border-color,box-shadow] duration-150 ease-out focus-within:border-accent-live focus-within:ring-1 focus-within:ring-accent-live",
+          isCentered && "md:max-w-[920px]",
+        )}
+      >
         <label htmlFor="chat-composer" className="sr-only">
           {inputLabel}
         </label>
@@ -104,23 +111,19 @@ export function ChatComposer({
             searchFn={searchMatches}
           />
           <div className="grow" />
-          {isCentered ? (
-            <span className="hidden text-body-sm text-ink-muted md:inline" aria-hidden="true">
-              <kbd className="rounded-sm border border-border-strong px-ds-1 font-mono">⏎</kbd> to
-              send
-            </span>
-          ) : null}
           <button
             type="button"
             onClick={send}
             disabled={!canSend}
             aria-label={isAnswering ? "Scout is answering" : "Send"}
-            className="focus-ring pressable flex size-10 shrink-0 items-center justify-center rounded-md bg-brand text-on-brand inset-shadow-[0_1px_0_rgba(255,255,255,0.25)] hover:bg-brand-strong disabled:bg-surface-600 disabled:text-ink-muted disabled:inset-shadow-none"
+            className="focus-ring pressable flex h-10 min-w-10 shrink-0 items-center justify-center gap-ds-2 bg-brand px-ds-3 text-label-sm text-on-brand hover:bg-brand-strong disabled:bg-surface-700 disabled:text-ink-muted"
           >
+            {/* The visible word matches the accessible name while idle. */}
+            {isAnswering ? null : <span className="hidden md:inline">Send</span>}
             {isAnswering ? (
               <Loader2 className="size-[18px] motion-safe:animate-spin" aria-hidden />
             ) : (
-              <ArrowUp className="size-[18px]" aria-hidden />
+              <ArrowUp className="size-4" strokeWidth={2.25} aria-hidden />
             )}
           </button>
         </div>

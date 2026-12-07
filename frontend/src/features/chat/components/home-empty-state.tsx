@@ -25,11 +25,34 @@ const SUGGESTED_PROMPTS = [
   },
 ];
 
+/** What the dataset covers. Facts about the tournament, not live status. */
+const DATASET_FACTS = ["104 matches", "48 teams", "16 host cities"];
+
 /**
- * The suggested questions. Rendered twice by the home page, once per layout:
- * above the composer on mobile (the composer docks to the bottom there) and
- * below it on desktop. `className` picks which one is displayed, so DOM order
- * and visual order stay the same in both.
+ * The band across the top of the empty state on desktop: which tournament the
+ * assistant knows, and how much of it. It sits where the thread's header sits
+ * once a conversation is open, so the page keeps the same top edge.
+ */
+export function DatasetStrip() {
+  return (
+    <div className="hidden h-14 shrink-0 items-center gap-ds-6 border-b border-border-subtle px-ds-6 text-label-sm text-ink-muted md:flex">
+      <span className="text-ink-primary">FIFA World Cup 2026</span>
+      {DATASET_FACTS.map((fact) => (
+        <span key={fact} className="flex items-center gap-ds-6">
+          <span className="h-3 w-px bg-border-strong" aria-hidden="true" />
+          {fact}
+        </span>
+      ))}
+      <span className="ml-auto hidden lg:inline">Canada · Mexico · United States</span>
+    </div>
+  );
+}
+
+/**
+ * The suggested questions, as a numbered index. Rendered twice by the home
+ * page, once per layout: above the composer on mobile (the composer docks to
+ * the bottom there) and below it on desktop. `className` picks which one is
+ * displayed, so DOM order and visual order stay the same in both.
  */
 export function SuggestedPrompts({
   onSelect,
@@ -40,16 +63,18 @@ export function SuggestedPrompts({
 }) {
   return (
     <div className={cn("w-full flex-col items-center", className)}>
-      <div className="flex w-full max-w-[760px] flex-col gap-ds-3">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-ds-4 gap-y-ds-1">
-          <span className="text-label-sm text-ink-muted">Try asking</span>
-          <span className="hidden text-data-sm text-ink-muted sm:inline">
-            World Cup 2026 · 104 matches · 48 teams · 16 host cities
-          </span>
-        </div>
-        <div className="grid grid-cols-1 gap-ds-2 sm:grid-cols-2">
-          {SUGGESTED_PROMPTS.map((prompt) => (
-            <HomePromptCard key={prompt.title} {...prompt} onClick={() => onSelect(prompt.title)} />
+      <div className="flex w-full max-w-[920px] flex-col gap-ds-3">
+        <span className="text-label-sm text-ink-muted">Try asking</span>
+        {/* The grid draws the top and left hairlines; each cell draws its own
+            right and bottom one, so shared edges are a single line. */}
+        <div className="grid grid-cols-1 border-t border-l border-border-subtle sm:grid-cols-2">
+          {SUGGESTED_PROMPTS.map((prompt, position) => (
+            <HomePromptCard
+              key={prompt.title}
+              index={position + 1}
+              {...prompt}
+              onClick={() => onSelect(prompt.title)}
+            />
           ))}
         </div>
       </div>
@@ -58,20 +83,21 @@ export function SuggestedPrompts({
 }
 
 /**
- * The empty state above the composer: what the assistant does, in one
- * sentence. On mobile it also carries the suggested questions and takes the
- * free height, which pushes the composer to the bottom edge; it scrolls on its
- * own there, so the composer stays on screen on short phones.
+ * The empty state above the composer: what the assistant does, set as a
+ * headline. Left-aligned on a wide column rather than centered. On mobile it
+ * also carries the suggested questions and takes the free height, which
+ * pushes the composer to the bottom edge; it scrolls on its own there, so the
+ * composer stays on screen on short phones.
  */
 export function HomeHero({ onSelectPrompt }: { onSelectPrompt: (question: string) => void }) {
   return (
-    <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-center-safe gap-ds-6 overflow-y-auto px-ds-4 py-ds-6 md:flex-none md:gap-ds-8 md:overflow-visible md:px-ds-12 md:pt-0 md:pb-ds-8">
-      <div className="flex max-w-[760px] flex-col items-center gap-ds-2 text-center md:gap-ds-4">
-        <h1 className="text-heading-lg tracking-[-0.02em] text-balance md:text-[52px] md:leading-[56px] md:font-bold">
-          Every match, player and team,{" "}
-          <span className="text-brand-strong md:block">one question away.</span>
+    <div className="flex min-h-0 w-full flex-1 flex-col items-center justify-center-safe gap-ds-6 overflow-y-auto px-ds-4 py-ds-6 md:flex-none md:overflow-visible md:px-ds-12 md:pt-0 md:pb-ds-8">
+      <div className="flex w-full max-w-[920px] flex-col gap-ds-3 md:gap-ds-5">
+        <h1 className="text-heading-lg text-balance md:text-[72px] md:leading-[66px] md:font-extrabold xl:text-[96px] xl:leading-[86px]">
+          Every match, player and team.{" "}
+          <span className="text-brand md:block">One question away.</span>
         </h1>
-        <p className="max-w-[560px] text-body-md text-pretty text-ink-secondary md:text-[16px] md:leading-[24px]">
+        <p className="max-w-[520px] text-body-md text-pretty text-ink-secondary md:text-[16px] md:leading-[24px]">
           Ask in plain words. Answers come back as numbers, charts and match breakdowns you can
           open in detail.
         </p>

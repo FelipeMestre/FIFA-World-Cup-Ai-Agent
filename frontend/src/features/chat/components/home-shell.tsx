@@ -7,7 +7,11 @@ import { AppHeader } from "@/components/layout/app-header";
 import { logout } from "@/features/auth/api/logout";
 import { ChatComposer, type ChatComposerHandle } from "@/features/chat/components/chat-composer";
 import type { EntityOption } from "@/features/chat/components/entity-chip-selector";
-import { HomeHero, SuggestedPrompts } from "@/features/chat/components/home-empty-state";
+import {
+  DatasetStrip,
+  HomeHero,
+  SuggestedPrompts,
+} from "@/features/chat/components/home-empty-state";
 import { HomeSidebar } from "@/features/chat/components/home-sidebar";
 import { HomeThread } from "@/features/chat/components/home-thread";
 import { RenameConversationDialog } from "@/features/chat/components/rename-conversation-dialog";
@@ -91,9 +95,15 @@ export function HomeShell({
     firstQuestion?.parts[0]?.type === "text" ? firstQuestion.parts[0].content : null;
   const threadTitle = activeConversation?.title || firstQuestionTitle || "New chat";
 
+  /** The question behind the widget shown in the panel: the user message
+   * right before the answer the widget belongs to.
+   */
   const panelSourcePreview = (() => {
-    const source = messages.find((message) => message.id === panel.state.sourceMessageId);
-    const part = source?.parts[0];
+    const answerIndex = messages.findIndex(
+      (message) => message.id === panel.state.sourceMessageId,
+    );
+    const question = answerIndex > 0 ? messages[answerIndex - 1] : undefined;
+    const part = question?.role === "user" ? question.parts[0] : undefined;
     return part?.type === "text" ? part.content : "";
   })();
 
@@ -195,12 +205,14 @@ export function HomeShell({
           {/* ThreadHeader spans this column (main + side panel) so the panel
               starts right where it ends, with no header of its own. */}
           <div className="flex min-h-0 min-w-0 grow flex-col">
-            {hasThread && (
+            {hasThread ? (
               <ThreadHeader
                 title={threadTitle}
                 canRename={Boolean(conversationId)}
                 onRename={openRenameForActiveThread}
               />
+            ) : (
+              <DatasetStrip />
             )}
             <div className="flex min-h-0 grow">
               <main

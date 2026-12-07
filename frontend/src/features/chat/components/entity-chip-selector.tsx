@@ -123,13 +123,13 @@ export function EntityChipSelector({
       className="relative flex min-w-0 items-center gap-ds-2"
     >
       {selected.length > 0 ? (
-        <span className="flex h-8 min-w-0 items-center gap-ds-1 rounded-full border border-border-strong bg-surface-600 pr-ds-1 pl-ds-3 text-label-md text-ink-primary">
+        <span className="flex h-8 min-w-0 items-center gap-ds-1 border border-border-strong bg-surface-700 pr-ds-1 pl-ds-3 text-label-sm text-ink-primary">
           <span className="max-w-[220px] truncate">{selectedNames}</span>
           <button
             type="button"
             onClick={() => onChange([])}
             aria-label={`Clear ${label}`}
-            className="focus-ring pressable flex size-6 shrink-0 items-center justify-center rounded-full text-ink-secondary hover:bg-surface-700 hover:text-ink-primary"
+            className="focus-ring pressable flex size-6 shrink-0 items-center justify-center text-ink-secondary hover:bg-surface-600 hover:text-ink-primary"
           >
             <X className="size-3.5" aria-hidden />
           </button>
@@ -141,7 +141,7 @@ export function EntityChipSelector({
           onClick={() => (open ? setOpen(false) : handleOpen())}
           aria-haspopup="dialog"
           aria-expanded={open}
-          className="focus-ring pressable flex h-8 shrink-0 items-center gap-ds-1 rounded-full border border-border-strong bg-surface-700 pr-ds-3 pl-ds-2 text-label-md text-ink-secondary hover:bg-surface-600 hover:text-ink-primary"
+          className="focus-ring pressable flex h-8 shrink-0 items-center gap-ds-1 border border-border-subtle pr-ds-3 pl-ds-2 text-label-sm text-ink-secondary hover:border-border-strong hover:bg-surface-800 hover:text-ink-primary"
         >
           <Plus className="size-3.5" aria-hidden />
           {label}
@@ -152,7 +152,7 @@ export function EntityChipSelector({
         <div
           role="dialog"
           aria-label={placeholder}
-          className="absolute bottom-full left-0 z-30 mb-ds-2 w-[min(320px,calc(100vw-2rem))] origin-bottom-left rounded-xl border border-border-strong bg-surface-800 p-ds-2 shadow-md transition-[opacity,scale] duration-150 ease-ui starting:opacity-0 motion-safe:starting:scale-[0.97]"
+          className="absolute bottom-full left-0 z-30 mb-ds-2 w-[min(320px,calc(100vw-2rem))] origin-bottom-left border border-border-strong bg-surface-800 p-ds-2 shadow-md transition-[opacity,scale] duration-150 ease-ui starting:opacity-0 motion-safe:starting:scale-[0.97]"
         >
           <label htmlFor={`entity-chip-search-${label}`} className="sr-only">
             {placeholder}
@@ -164,7 +164,7 @@ export function EntityChipSelector({
             value={query}
             onChange={(event) => handleQueryChange(event.target.value)}
             placeholder={placeholder}
-            className="w-full rounded-md border border-border-subtle bg-surface-900 px-ds-3 py-ds-2 text-body-md text-ink-primary transition-colors placeholder:text-ink-muted focus:outline-none focus-visible:border-accent-live"
+            className="w-full border border-border-subtle bg-surface-900 px-ds-3 py-ds-2 text-body-md text-ink-primary transition-colors placeholder:text-ink-muted focus:outline-none focus-visible:border-accent-live"
           />
           <div className="mt-ds-2 max-h-[320px] overflow-y-auto overscroll-contain">
             {isSearching ? (
@@ -178,7 +178,7 @@ export function EntityChipSelector({
                     <button
                       type="button"
                       onClick={() => handleSelect(option)}
-                      className="focus-ring w-full rounded-md px-ds-2 py-ds-2 text-left text-body-sm text-ink-primary transition-colors hover:bg-surface-700"
+                      className="focus-ring w-full px-ds-2 py-ds-2 text-left text-body-sm text-ink-primary transition-colors hover:bg-surface-700"
                     >
                       {option.name}
                     </button>

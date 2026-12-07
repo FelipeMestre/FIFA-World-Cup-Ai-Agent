@@ -61,7 +61,7 @@ function CategoryGlyph({ icon, className }: { icon: string | null; className: st
 }
 
 const ICON_BUTTON_CLASS =
-  "focus-ring pressable flex size-10 shrink-0 items-center justify-center rounded-md text-ink-secondary hover:bg-surface-800 hover:text-ink-primary";
+  "focus-ring pressable flex size-10 shrink-0 items-center justify-center text-ink-secondary hover:bg-surface-800 hover:text-ink-primary";
 
 const subscribeToNothing = () => () => {};
 
@@ -89,13 +89,15 @@ function ConversationRow({
   onNavigate: () => void;
 }) {
   const title = conversation.title || "New chat";
-  const glyphClass = cn("size-4 shrink-0", isActive ? "text-brand" : "text-ink-muted");
+  const glyphClass = cn("size-4 shrink-0", isActive ? "text-ink-primary" : "text-ink-muted");
 
   return (
+    // The open conversation is marked by a rule on its leading edge as well
+    // as by its fill, so the state does not rest on a shade of black alone.
     <div
       className={cn(
-        "group flex h-11 items-center gap-0.5 rounded-md pr-ds-1 transition-colors duration-150 ease-out md:h-10",
-        isActive ? "bg-surface-700" : "hover:bg-surface-800",
+        "group flex h-11 items-center gap-0.5 border-l-2 pr-ds-1 transition-colors duration-150 ease-out md:h-10",
+        isActive ? "border-ink-primary bg-surface-800" : "border-transparent hover:bg-surface-900",
       )}
     >
       <Link
@@ -104,7 +106,7 @@ function ConversationRow({
         title={title}
         aria-current={isActive ? "page" : undefined}
         className={cn(
-          "focus-ring flex h-full min-w-0 flex-1 items-center gap-ds-3 rounded-md px-ds-3 text-body-md transition-colors duration-150 ease-out",
+          "focus-ring flex h-full min-w-0 flex-1 items-center gap-ds-3 px-ds-3 text-body-md transition-colors duration-150 ease-out",
           isActive ? "font-medium text-ink-primary" : "text-ink-secondary group-hover:text-ink-primary",
         )}
       >
@@ -121,7 +123,7 @@ function ConversationRow({
         type="button"
         aria-label={`Rename ${conversation.title || "chat"}`}
         onClick={() => onRename(conversation)}
-        className="focus-ring pressable flex size-8 shrink-0 items-center justify-center rounded-md text-ink-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-surface-600 hover:text-ink-primary [@media(hover:none)]:opacity-100"
+        className="focus-ring pressable flex size-8 shrink-0 items-center justify-center text-ink-muted opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-surface-600 hover:text-ink-primary [@media(hover:none)]:opacity-100"
       >
         <Pencil className="size-3.5" aria-hidden />
       </button>
@@ -169,8 +171,8 @@ function ConversationListSkeleton() {
       <span className="sr-only">Loading conversations…</span>
       {["w-3/4", "w-1/2", "w-2/3"].map((width) => (
         <div key={width} className="flex h-10 items-center gap-ds-3 px-ds-3" aria-hidden="true">
-          <div className="size-4 shrink-0 rounded-sm bg-surface-700 motion-safe:animate-pulse" />
-          <div className={cn("h-3 rounded-sm bg-surface-700 motion-safe:animate-pulse", width)} />
+          <div className="size-4 shrink-0 bg-surface-700 motion-safe:animate-pulse" />
+          <div className={cn("h-3 bg-surface-700 motion-safe:animate-pulse", width)} />
         </div>
       ))}
     </div>
@@ -233,16 +235,16 @@ export function HomeSidebar({
         className={cn(
           // `invisible` (not just off-screen) keeps the closed drawer out of
           // the tab order and away from screen readers.
-          "fixed inset-y-0 left-0 z-50 flex w-[min(86vw,320px)] shrink-0 flex-col border-r border-border-subtle bg-surface-900 transition-[translate,visibility] duration-300 ease-ui motion-reduce:transition-none",
+          "fixed inset-y-0 left-0 z-50 flex w-[min(86vw,320px)] shrink-0 flex-col border-r border-border-subtle bg-surface-950 transition-[translate,visibility] duration-300 ease-ui motion-reduce:transition-none",
           isMobileOpen ? "translate-x-0" : "invisible -translate-x-full",
           "md:visible md:static md:z-auto md:w-[264px] md:translate-x-0 md:transition-none",
         )}
       >
-        <div className="flex min-h-0 grow flex-col gap-ds-5 p-ds-4 pt-ds-5">
-          <div className="flex items-center gap-ds-3 px-ds-1">
-            <AssistantMark size={32} radius="rounded-md" />
+        <div className="flex min-h-0 grow flex-col gap-ds-5 p-ds-4 pt-ds-3">
+          <div className="flex h-8 items-center gap-ds-3">
+            <AssistantMark size={32} />
             <div className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-heading-md">World Cup AI Scout</span>
+              <span className="truncate text-heading-sm">World Cup AI Scout</span>
               <span className="text-label-sm text-ink-muted">2026 edition</span>
             </div>
             <button
@@ -257,11 +259,11 @@ export function HomeSidebar({
           <button
             type="button"
             onClick={onNewChat}
-            className="focus-ring pressable flex h-11 shrink-0 items-center gap-ds-3 rounded-lg border border-border-strong bg-surface-800 px-ds-3 text-body-md font-semibold text-ink-primary hover:bg-surface-700"
+            className="focus-ring pressable flex h-11 shrink-0 items-center gap-ds-3 border border-border-strong px-ds-3 text-label-sm text-ink-primary hover:bg-surface-800"
           >
-            <Plus className="size-[18px]" strokeWidth={2} aria-hidden="true" />
+            <Plus className="size-4" strokeWidth={2} aria-hidden="true" />
             <span className="flex-1 text-left">New chat</span>
-            <kbd className="hidden rounded-sm border border-border-strong px-ds-1 font-mono text-[11px] leading-4 font-medium text-ink-muted md:inline">
+            <kbd className="hidden font-mono text-[11px] leading-4 font-medium text-ink-muted md:inline">
               {shortcutModifier} K
             </kbd>
           </button>
@@ -291,8 +293,8 @@ export function HomeSidebar({
               onNavigate={onMobileClose}
             />
           </nav>
-          <div className="flex shrink-0 items-center gap-ds-3 pl-ds-1">
-            <div className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface-700 text-label-md">
+          <div className="-mx-ds-4 -mb-ds-4 flex h-14 shrink-0 items-center gap-ds-3 border-t border-border-subtle px-ds-4">
+            <div className="flex size-8 shrink-0 items-center justify-center border border-border-strong font-display text-[15px] leading-none font-bold text-ink-primary uppercase">
               {initials}
             </div>
             <span className="min-w-0 flex-1 truncate text-body-md text-ink-secondary">
@@ -311,7 +313,7 @@ export function HomeSidebar({
             {isGuest ? (
               <Link
                 href="/login"
-                className="focus-ring pressable flex h-10 shrink-0 items-center rounded-md px-ds-3 text-label-md text-ink-secondary hover:bg-surface-800 hover:text-ink-primary"
+                className="focus-ring pressable flex h-10 shrink-0 items-center px-ds-3 text-label-sm text-ink-secondary hover:bg-surface-800 hover:text-ink-primary"
               >
                 Sign in
               </Link>

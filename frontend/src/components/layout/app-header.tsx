@@ -6,7 +6,7 @@ import { Menu, ShieldCheck, SquarePen } from "lucide-react";
 import { AssistantMark } from "@/components/shared/assistant-mark";
 
 const ICON_BUTTON_CLASS =
-  "focus-ring pressable flex size-11 shrink-0 items-center justify-center rounded-md text-ink-secondary hover:bg-surface-800 hover:text-ink-primary";
+  "focus-ring pressable flex size-11 shrink-0 items-center justify-center text-ink-secondary hover:bg-surface-800 hover:text-ink-primary";
 
 /**
  * The chat's top bar on mobile (MobileEmpty.dc.html / MobileChat.dc.html).
@@ -27,7 +27,7 @@ export function AppHeader({
   onNewChat: () => void;
 }) {
   return (
-    <header className="flex h-14 shrink-0 items-center gap-ds-1 border-b border-border-subtle bg-surface-900 px-ds-2">
+    <header className="flex h-14 shrink-0 items-center gap-ds-1 border-b border-border-subtle bg-surface-950 px-ds-2">
       <button
         type="button"
         aria-label="Open conversations"
@@ -37,7 +37,7 @@ export function AppHeader({
         <Menu className="size-5" aria-hidden />
       </button>
       <div className="flex min-w-0 flex-1 items-center gap-ds-2 px-ds-1">
-        {title ? null : <AssistantMark size={28} radius="rounded-md" />}
+        {title ? null : <AssistantMark size={28} />}
         <span className="truncate text-heading-sm">{title ?? "World Cup AI Scout"}</span>
       </div>
       {isAdmin ? (

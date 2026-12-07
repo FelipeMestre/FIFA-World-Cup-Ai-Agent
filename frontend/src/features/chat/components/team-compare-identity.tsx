@@ -115,8 +115,19 @@ export function TeamCompareIdentity({ team }: { team: TeamIdentityFacts }) {
         <StatChip variant="tile" label="Value" value={formatMarketValue(squad.totalMarketValueEur)} />
         <StatChip variant="tile" label="Group pts" value={String(team.group.points)} />
         <StatChip variant="tile" label="FIFA rank" value={dash(team.fifaRankingPreTournament)} />
-        <StatChip variant="tile" label="Manager" value={team.managerName ?? "—"} />
-        <StatChip variant="tile" label="Confederation" value={team.confederation} />
+        {/* Names, not measurements: set in the display face, not the mono one. */}
+        <StatChip
+          variant="tile"
+          label="Manager"
+          value={team.managerName ?? "—"}
+          valueClassName="text-heading-md"
+        />
+        <StatChip
+          variant="tile"
+          label="Confederation"
+          value={team.confederation}
+          valueClassName="text-heading-md"
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-ds-3 @[500px]:grid-cols-2">

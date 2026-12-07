@@ -10,7 +10,7 @@ import {
   ReasoningBlock,
   ThinkingIndicator,
   ToolCallIndicator,
-  UserBubble,
+  UserQuestion,
 } from "@/features/chat/components/chat-bubble";
 import { MessagePartView } from "@/features/chat/components/message-part-renderer";
 import {
@@ -92,8 +92,8 @@ export function MessageList({
 
   return (
     <>
-      <div ref={listRef} className="flex w-full flex-col gap-9">
-        {groupIntoTurns(messages).map((turn) => {
+      <div ref={listRef} className="flex w-full flex-col">
+        {groupIntoTurns(messages).map((turn, turnIndex) => {
           const answer = turn.answer;
           const questionText = textOf(turn.question);
           const questionServerId = turn.question?.serverId;
@@ -104,10 +104,13 @@ export function MessageList({
           };
 
           return (
-            <div key={turn.id} className="flex flex-col gap-5">
+            <div
+              key={turn.id}
+              className="flex flex-col gap-ds-6 py-ds-8 not-first:border-t not-first:border-border-subtle first:pt-0"
+            >
               {turn.question ? (
                 <div id={turn.question.id} className="scroll-mt-6">
-                  <UserBubble>{questionText}</UserBubble>
+                  <UserQuestion turn={turnIndex + 1}>{questionText}</UserQuestion>
                 </div>
               ) : null}
 
@@ -186,7 +189,7 @@ export function MessageList({
           aria-label="Jump to latest"
           title="Jump to latest"
           className={cn(
-            "focus-ring pressable pointer-events-auto flex size-9 -translate-y-full items-center justify-center rounded-full border border-border-strong bg-surface-700 text-ink-primary shadow-md hover:bg-surface-600",
+            "focus-ring pressable pointer-events-auto flex size-9 -translate-y-full items-center justify-center border border-border-strong bg-surface-800 text-ink-primary shadow-md hover:bg-surface-700",
             isFollowing && "invisible opacity-0",
           )}
         >

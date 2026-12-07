@@ -14,26 +14,29 @@ import type { ChatMessage } from "@/features/chat/types";
 import { cn } from "@/lib/utils";
 
 /**
- * The visitor's own message, right-aligned on the violet-tinted user surface.
- * The flattened bottom-right corner (4px against 18px elsewhere) points the
- * bubble at its author, per HomeActive.dc.html.
+ * The visitor's question, set as the heading of its turn rather than as a
+ * chat bubble: the thread reads as a numbered Q&A transcript, the way a match
+ * report or an interview is laid out. `turn` is its 1-based place in the thread.
  */
-export function UserBubble({ children }: { children: ReactNode }) {
+export function UserQuestion({ turn, children }: { turn: number; children: ReactNode }) {
   return (
-    <div className="flex justify-end">
-      <div className="max-w-[520px] rounded-[18px] rounded-br-[4px] border border-brand/28 bg-chat-user-surface px-[18px] py-3 text-body-lg break-words whitespace-pre-wrap text-ink-primary">
+    <div className="flex flex-col gap-ds-2">
+      <span className="text-label-sm text-ink-muted">
+        Question {String(turn).padStart(2, "0")}
+      </span>
+      <p className="max-w-[680px] font-sans text-[20px] leading-[28px] font-medium break-words whitespace-pre-wrap text-ink-primary">
         {children}
-      </div>
+      </p>
     </div>
   );
 }
 
 /**
- * The assistant's reply (HomeActive.dc.html): an attribution row above the
- * answer, which then runs full width -- not a bubble beside the mark, so the
- * 640px-wide widgets below line up with the prose. When `metadata.matchSelector`
- * is set (the turn's question used the Match chip), a small badge renders
- * below-left of this response showing which match was picked.
+ * The assistant's reply: an attribution row above the answer, which then runs
+ * full width -- not a bubble beside the mark, so the 640px-wide widgets below
+ * line up with the prose. When `metadata.matchSelector` is set (the turn's
+ * question used the Match chip), a small badge renders below-left of this
+ * response showing which match was picked.
  */
 export function AssistantBubble({
   children,
@@ -45,14 +48,14 @@ export function AssistantBubble({
   const matchLabel = metadata?.matchSelector?.label;
 
   return (
-    <div className={`relative flex flex-col gap-3.5${matchLabel ? " pb-5" : ""}`}>
-      <div className="flex items-center gap-2.5">
-        <AssistantMark size={28} radius="rounded-md" />
-        <span className="text-body-md font-semibold text-ink-primary">Scout</span>
+    <div className={`relative flex flex-col gap-ds-4${matchLabel ? " pb-5" : ""}`}>
+      <div className="flex items-center gap-ds-2">
+        <AssistantMark size={20} />
+        <span className="text-label-sm text-brand">Scout</span>
       </div>
       {children}
       {matchLabel ? (
-        <span className="absolute -bottom-2 left-0 max-w-[420px] truncate rounded-full border border-border-strong bg-surface-800 px-ds-3 py-[2px] text-label-sm text-ink-muted">
+        <span className="absolute -bottom-2 left-0 max-w-[420px] truncate border border-border-strong bg-surface-800 px-ds-3 py-[2px] text-label-sm text-ink-muted">
           {matchLabel}
         </span>
       ) : null}
@@ -86,9 +89,9 @@ export function ThinkingIndicator() {
   return (
     <div role="status" className="flex h-[26px] items-center gap-ds-2 text-body-md text-ink-muted">
       <span className="flex items-center gap-ds-1" aria-hidden="true">
-        <span className="size-1.5 rounded-full bg-ink-muted motion-safe:animate-thinking-dot" />
-        <span className="size-1.5 rounded-full bg-ink-muted [animation-delay:160ms] motion-safe:animate-thinking-dot" />
-        <span className="size-1.5 rounded-full bg-ink-muted [animation-delay:320ms] motion-safe:animate-thinking-dot" />
+        <span className="size-1.5 bg-ink-muted motion-safe:animate-thinking-dot" />
+        <span className="size-1.5 bg-ink-muted [animation-delay:160ms] motion-safe:animate-thinking-dot" />
+        <span className="size-1.5 bg-ink-muted [animation-delay:320ms] motion-safe:animate-thinking-dot" />
       </span>
       Thinking…
     </div>
@@ -119,7 +122,7 @@ export function ReasoningBlock({
       <button
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
-        className="focus-ring -ml-ds-1 flex w-fit items-center gap-ds-1 rounded-sm px-ds-1 transition-colors duration-150 ease-out hover:text-ink-primary"
+        className="focus-ring -ml-ds-1 flex w-fit items-center gap-ds-1 px-ds-1 transition-colors duration-150 ease-out hover:text-ink-primary"
         aria-expanded={expanded}
       >
         <ChevronRight

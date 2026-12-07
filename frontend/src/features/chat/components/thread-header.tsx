@@ -24,7 +24,7 @@ export function ThreadHeader({
         <button
           type="button"
           onClick={onRename}
-          className="group focus-ring -ml-ds-2 flex min-w-0 items-center gap-ds-2 rounded-md px-ds-2 py-ds-1 text-left transition-colors duration-150 ease-out hover:bg-surface-800"
+          className="group focus-ring -ml-ds-2 flex min-w-0 items-center gap-ds-2 px-ds-2 py-ds-1 text-left transition-colors duration-150 ease-out hover:bg-surface-800"
         >
           <span className="truncate text-heading-sm">{title}</span>
           <Pencil

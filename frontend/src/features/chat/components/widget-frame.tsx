@@ -32,7 +32,7 @@ export function WidgetFrame({
   return (
     <article
       aria-label={ariaLabel}
-      className="flex w-full max-w-[640px] flex-col overflow-hidden rounded-lg border border-border-strong bg-surface-800 text-ink-primary"
+      className="flex w-full max-w-[640px] flex-col overflow-hidden border border-border-strong bg-surface-900 text-ink-primary"
     >
       <div className="flex h-10 shrink-0 items-center justify-between gap-ds-3 border-b border-border-subtle px-ds-4">
         <div className="flex items-center gap-ds-2 text-ink-secondary">
@@ -51,7 +51,7 @@ export function WidgetFrame({
             type="button"
             aria-pressed="true"
             onClick={onViewDetails}
-            className="focus-ring pressable flex h-11 shrink-0 items-center gap-ds-2 rounded-md border border-border-strong bg-surface-600 px-[14px] text-label-md whitespace-nowrap text-ink-primary hover:bg-surface-700"
+            className="focus-ring pressable flex h-10 shrink-0 items-center gap-ds-2 border border-ink-primary bg-surface-700 px-ds-4 text-label-sm whitespace-nowrap text-ink-primary hover:bg-surface-600"
           >
             <span className="size-1.5 rounded-full bg-accent-live" />
             Showing in panel
@@ -61,7 +61,7 @@ export function WidgetFrame({
           <button
             type="button"
             onClick={onViewDetails}
-            className="group focus-ring pressable flex h-11 shrink-0 items-center gap-ds-2 rounded-md border border-border-strong bg-transparent px-[14px] text-label-md whitespace-nowrap text-ink-primary hover:bg-surface-700"
+            className="group focus-ring pressable flex h-10 shrink-0 items-center gap-ds-2 border border-border-strong px-ds-4 text-label-sm whitespace-nowrap text-ink-primary hover:border-ink-primary hover:bg-surface-800"
           >
             View full details
             <ArrowUpRight

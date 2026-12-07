@@ -1,30 +1,27 @@
 /**
- * Shown by `HomeThread` while a saved conversation loads -- a few pulsing
- * bubble shapes echoing `MessageList`'s question/answer turn layout (user
- * bubbles right-aligned, assistant bubbles left-aligned).
+ * Shown by `HomeThread` while a saved conversation loads -- pulsing bars
+ * echoing `MessageList`'s turn layout: a short label, the question line, then
+ * the answer's lines.
  */
 export function MessageListSkeleton() {
   return (
-    <div className="flex w-full flex-col gap-9" aria-hidden="true">
-      <div className="flex flex-col gap-ds-5">
-        <div className="flex justify-end">
-          <div className="h-10 w-2/5 max-w-[420px] motion-safe:animate-pulse rounded-2xl bg-surface-800" />
+    <div className="flex w-full flex-col" aria-hidden="true">
+      {["w-3/5", "w-2/5"].map((questionWidth) => (
+        <div
+          key={questionWidth}
+          className="flex flex-col gap-ds-6 py-ds-8 not-first:border-t not-first:border-border-subtle first:pt-0"
+        >
+          <div className="flex flex-col gap-ds-3">
+            <div className="h-3 w-24 bg-surface-800 motion-safe:animate-pulse" />
+            <div className={`h-6 max-w-[520px] bg-surface-800 motion-safe:animate-pulse ${questionWidth}`} />
+          </div>
+          <div className="flex flex-col gap-ds-2">
+            <div className="h-4 w-4/5 max-w-[640px] bg-surface-800 motion-safe:animate-pulse" />
+            <div className="h-4 w-3/5 max-w-[520px] bg-surface-800 motion-safe:animate-pulse" />
+            <div className="h-4 w-2/5 max-w-[360px] bg-surface-800 motion-safe:animate-pulse" />
+          </div>
         </div>
-        <div className="flex flex-col gap-ds-2">
-          <div className="h-4 w-4/5 max-w-[640px] motion-safe:animate-pulse rounded-md bg-surface-800" />
-          <div className="h-4 w-3/5 max-w-[520px] motion-safe:animate-pulse rounded-md bg-surface-800" />
-          <div className="h-4 w-2/5 max-w-[360px] motion-safe:animate-pulse rounded-md bg-surface-800" />
-        </div>
-      </div>
-      <div className="flex flex-col gap-ds-5">
-        <div className="flex justify-end">
-          <div className="h-10 w-1/3 max-w-[320px] motion-safe:animate-pulse rounded-2xl bg-surface-800" />
-        </div>
-        <div className="flex flex-col gap-ds-2">
-          <div className="h-4 w-3/5 max-w-[520px] motion-safe:animate-pulse rounded-md bg-surface-800" />
-          <div className="h-4 w-1/2 max-w-[420px] motion-safe:animate-pulse rounded-md bg-surface-800" />
-        </div>
-      </div>
+      ))}
     </div>
   );
 }
