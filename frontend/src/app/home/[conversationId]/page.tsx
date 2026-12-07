@@ -2,7 +2,6 @@ import { Suspense } from "react";
 import { notFound, redirect } from "next/navigation";
 
 import { ConversationHydrator } from "@/features/chat/components/conversation-hydrator";
-import { MessageListSkeleton } from "@/features/chat/components/message-list-skeleton";
 import { isConversationId } from "@/features/chat/conversation-id";
 import { parseConversationReplay } from "@/features/chat/api/get-conversation-messages";
 import { proxyBackendJson } from "@/lib/api/proxy-backend-json";
@@ -20,7 +19,9 @@ export default function ConversationPage({
   params: Promise<{ conversationId: string }>;
 }) {
   return (
-    <Suspense fallback={<MessageListSkeleton />}>
+    // No fallback of its own: `HomeThread` shows the message skeleton for as
+    // long as the thread state is still loading, which covers this fetch too.
+    <Suspense fallback={null}>
       <ConversationContent params={params} />
     </Suspense>
   );

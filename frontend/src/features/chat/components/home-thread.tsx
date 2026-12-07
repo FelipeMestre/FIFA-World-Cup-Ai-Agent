@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 
 import { MessageList } from "@/features/chat/components/message-list";
+import { MessageListSkeleton } from "@/features/chat/components/message-list-skeleton";
 import type { ChatMessage, EntityRef } from "@/features/chat/types";
 
 /**
@@ -16,6 +17,7 @@ import type { ChatMessage, EntityRef } from "@/features/chat/types";
 export function HomeThread({
   conversationId,
   messages,
+  isLoadingHistory,
   openEntity,
   onOpenEntity,
   onRegenerate,
@@ -23,21 +25,23 @@ export function HomeThread({
 }: {
   conversationId: string | null;
   messages: ChatMessage[];
+  /** True until a saved conversation's messages are in. The server render
+   * already has it set, so the skeleton covers the wait for hydration too.
+   */
+  isLoadingHistory: boolean;
   openEntity: EntityRef | null;
   onOpenEntity: (ref: EntityRef, sourceMessageId: string) => void;
   onRegenerate: (question: string) => void;
   /**
    * The routed page's SSR-resolved content -- `ConversationHydrator` today,
-   * which renders `null` once hydrated. Rendered here, in the same wrapper
-   * as `MessageList`, so its loading `<Suspense>` fallback (the message
-   * skeleton) actually appears inside the chat surface instead of above
-   * the whole page.
+   * which renders `null` and hands the replay to the thread state.
    */
   children?: ReactNode;
 }) {
   return (
     <div className="mx-auto flex w-full min-w-0 max-w-[760px] grow flex-col self-center px-4 py-10 md:px-6">
       {children}
+      {isLoadingHistory && messages.length === 0 ? <MessageListSkeleton /> : null}
       <MessageList
         conversationId={conversationId}
         messages={messages}
