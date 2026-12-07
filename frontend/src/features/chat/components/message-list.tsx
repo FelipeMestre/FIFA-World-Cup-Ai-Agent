@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertCircle } from "lucide-react";
+import { AlertCircle, ArrowDown } from "lucide-react";
 
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
@@ -8,6 +8,7 @@ import {
   AssistantBubble,
   ClarificationNote,
   ReasoningBlock,
+  ThinkingIndicator,
   ToolCallIndicator,
   UserBubble,
 } from "@/features/chat/components/chat-bubble";
@@ -19,6 +20,7 @@ import {
 } from "@/features/chat/api/record-answer-feedback";
 import { useFollowScroll } from "@/features/chat/hooks/use-follow-scroll";
 import type { ChatMessage, EntityRef } from "@/features/chat/types";
+import { cn } from "@/lib/utils";
 
 function isSameEntity(a: EntityRef | null, b: EntityRef): boolean {
   return a?.type === b.type && a.id === b.id;
@@ -53,6 +55,17 @@ function groupIntoTurns(messages: ChatMessage[]): Turn[] {
   return turns;
 }
 
+/** True from the send until the answer's first reasoning, tool call or part. */
+function isAwaitingFirstOutput(answer: ChatMessage): boolean {
+  return Boolean(
+    answer.isStreaming &&
+      answer.parts.length === 0 &&
+      !answer.reasoning &&
+      !answer.activeToolName &&
+      !answer.clarification,
+  );
+}
+
 function textOf(message: ChatMessage | undefined): string {
   if (!message) return "";
   return message.parts
@@ -75,91 +88,111 @@ export function MessageList({
   onOpenEntity: (ref: EntityRef, sourceMessageId: string) => void;
   onRegenerate?: (question: string) => void;
 }) {
-  const { listRef, bottomRef } = useFollowScroll(messages);
+  const { listRef, bottomRef, isFollowing, jumpToLatest } = useFollowScroll(messages);
 
   return (
-    <div ref={listRef} className="flex w-full flex-col gap-9">
-      {groupIntoTurns(messages).map((turn) => {
-        const answer = turn.answer;
-        const questionText = textOf(turn.question);
-        const questionServerId = turn.question?.serverId;
-        // Fire-and-forget; skipped until the user message's server id is known.
-        const recordFeedback = (signal: AnswerFeedbackSignal, options?: AnswerFeedbackOptions) => {
-          if (!conversationId || questionServerId === undefined) return;
-          void recordAnswerFeedback(conversationId, questionServerId, signal, options);
-        };
+    <>
+      <div ref={listRef} className="flex w-full flex-col gap-9">
+        {groupIntoTurns(messages).map((turn) => {
+          const answer = turn.answer;
+          const questionText = textOf(turn.question);
+          const questionServerId = turn.question?.serverId;
+          // Fire-and-forget; skipped until the user message's server id is known.
+          const recordFeedback = (signal: AnswerFeedbackSignal, options?: AnswerFeedbackOptions) => {
+            if (!conversationId || questionServerId === undefined) return;
+            void recordAnswerFeedback(conversationId, questionServerId, signal, options);
+          };
 
-        return (
-          <div key={turn.id} className="flex flex-col gap-5">
-            {turn.question ? (
-              <div id={turn.question.id} className="scroll-mt-6">
-                <UserBubble>{questionText}</UserBubble>
-              </div>
-            ) : null}
+          return (
+            <div key={turn.id} className="flex flex-col gap-5">
+              {turn.question ? (
+                <div id={turn.question.id} className="scroll-mt-6">
+                  <UserBubble>{questionText}</UserBubble>
+                </div>
+              ) : null}
 
-            {answer ? (
-              <div id={answer.id} className="scroll-mt-6">
-                <AssistantBubble metadata={turn.question?.metadata}>
-                  {answer.error ? (
-                    <Alert
-                      variant="destructive"
-                      className="max-w-[640px] border-data-negative/40 bg-data-negative/10"
-                    >
-                      <AlertCircle className="size-4" />
-                      <AlertDescription className="text-body-md text-ink-primary">
-                        {answer.error}
-                      </AlertDescription>
-                    </Alert>
-                  ) : (
-                    <>
-                      <ReasoningBlock
-                        content={answer.reasoning ?? ""}
-                        isStreaming={answer.isStreaming}
-                      />
-                      {answer.activeToolName ? (
-                        <ToolCallIndicator name={answer.activeToolName} />
-                      ) : null}
-                      {answer.parts.map((part, index) => (
-                        <MessagePartView
-                          key={`${answer.id}-${index}`}
-                          part={part}
+              {answer ? (
+                <div id={answer.id} className="scroll-mt-6">
+                  <AssistantBubble metadata={turn.question?.metadata}>
+                    {answer.error ? (
+                      <Alert
+                        variant="destructive"
+                        className="max-w-[640px] border-data-negative/40 bg-data-negative/10"
+                      >
+                        <AlertCircle className="size-4" />
+                        <AlertDescription className="text-body-md text-ink-primary">
+                          {answer.error}
+                        </AlertDescription>
+                      </Alert>
+                    ) : (
+                      <>
+                        {isAwaitingFirstOutput(answer) ? <ThinkingIndicator /> : null}
+                        <ReasoningBlock
+                          content={answer.reasoning ?? ""}
                           isStreaming={answer.isStreaming}
-                          openEntity={openEntity}
-                          onOpenEntity={(ref) => {
-                            if (!isSameEntity(openEntity, ref)) recordFeedback("widget_details_opened");
-                            onOpenEntity(ref, answer.id);
-                          }}
                         />
-                      ))}
-                      {answer.clarification ? (
-                        <ClarificationNote>{answer.clarification}</ClarificationNote>
-                      ) : null}
-                      {!answer.isStreaming ? (
-                        <AnswerActions
-                          answerText={textOf(answer)}
-                          onRegenerate={
-                            onRegenerate && questionText
-                              ? () => {
-                                  recordFeedback("answer_regenerated");
-                                  onRegenerate(questionText);
-                                }
-                              : undefined
-                          }
-                          onCopied={() => recordFeedback("answer_copied")}
-                          onRate={(value, comment) =>
-                            recordFeedback("answer_rating", comment ? { value, comment } : { value })
-                          }
-                        />
-                      ) : null}
-                    </>
-                  )}
-                </AssistantBubble>
-              </div>
-            ) : null}
-          </div>
-        );
-      })}
-      <div ref={bottomRef} />
-    </div>
+                        {answer.activeToolName ? (
+                          <ToolCallIndicator name={answer.activeToolName} />
+                        ) : null}
+                        {answer.parts.map((part, index) => (
+                          <MessagePartView
+                            key={`${answer.id}-${index}`}
+                            part={part}
+                            isStreaming={answer.isStreaming}
+                            openEntity={openEntity}
+                            onOpenEntity={(ref) => {
+                              if (!isSameEntity(openEntity, ref)) recordFeedback("widget_details_opened");
+                              onOpenEntity(ref, answer.id);
+                            }}
+                          />
+                        ))}
+                        {answer.clarification ? (
+                          <ClarificationNote>{answer.clarification}</ClarificationNote>
+                        ) : null}
+                        {!answer.isStreaming ? (
+                          <AnswerActions
+                            answerText={textOf(answer)}
+                            onRegenerate={
+                              onRegenerate && questionText
+                                ? () => {
+                                    recordFeedback("answer_regenerated");
+                                    onRegenerate(questionText);
+                                  }
+                                : undefined
+                            }
+                            onCopied={() => recordFeedback("answer_copied")}
+                            onRate={(value, comment) =>
+                              recordFeedback("answer_rating", comment ? { value, comment } : { value })
+                            }
+                          />
+                        ) : null}
+                      </>
+                    )}
+                  </AssistantBubble>
+                </div>
+              ) : null}
+            </div>
+          );
+        })}
+        <div ref={bottomRef} />
+      </div>
+      {/* Appears once the reader scrolls up, so new content never yanks them
+          back and the way down stays one click away. Zero-height and sticky:
+          it floats over the thread without taking room in it. */}
+      <div className="pointer-events-none sticky bottom-ds-8 z-10 flex h-0 justify-center">
+        <button
+          type="button"
+          onClick={jumpToLatest}
+          aria-label="Jump to latest"
+          title="Jump to latest"
+          className={cn(
+            "focus-ring pressable pointer-events-auto flex size-9 -translate-y-full items-center justify-center rounded-full border border-border-strong bg-surface-700 text-ink-primary shadow-md hover:bg-surface-600",
+            isFollowing && "invisible opacity-0",
+          )}
+        >
+          <ArrowDown className="size-4" aria-hidden />
+        </button>
+      </div>
+    </>
   );
 }

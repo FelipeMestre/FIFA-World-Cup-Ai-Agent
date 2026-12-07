@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { ChatMessage } from "@/features/chat/types";
 
@@ -19,7 +19,8 @@ const SCROLL_UP_KEYS = new Set(["ArrowUp", "PageUp", "Home"]);
  * Keeps the chat scrolled to the newest content while it arrives -- new
  * messages, and the answer growing between message updates (paced text,
  * word fade-ins, card entrances) -- unless the user scrolled up to read.
- * Returns the refs for the list (observed for growth) and the bottom sentinel.
+ * Returns the refs for the list (observed for growth) and the bottom sentinel,
+ * plus `isFollowing` and `jumpToLatest` for a "back to the newest" control.
  */
 export function useFollowScroll(messages: ChatMessage[]) {
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -30,6 +31,8 @@ export function useFollowScroll(messages: ChatMessage[]) {
   // does NOT re-enable it, so a reply that streams in while the user is
   // reading something above never yanks them back down.
   const stickToBottomRef = useRef(true);
+  // Mirrors the ref for rendering: the ref is what the scroll effects read.
+  const [isFollowing, setIsFollowing] = useState(true);
 
   useEffect(() => {
     const container = bottomRef.current?.closest<HTMLElement>(
@@ -69,6 +72,7 @@ export function useFollowScroll(messages: ChatMessage[]) {
       } else if (userIsScrolling && container.scrollTop < lastScrollTop) {
         stickToBottomRef.current = false;
       }
+      setIsFollowing(stickToBottomRef.current);
       lastScrollTop = container.scrollTop;
     };
 
@@ -114,5 +118,12 @@ export function useFollowScroll(messages: ChatMessage[]) {
     return () => observer.disconnect();
   }, []);
 
-  return { listRef, bottomRef };
+  const jumpToLatest = useCallback(() => {
+    stickToBottomRef.current = true;
+    setIsFollowing(true);
+    const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    bottomRef.current?.scrollIntoView({ block: "end", behavior: reduceMotion ? "auto" : "smooth" });
+  }, []);
+
+  return { listRef, bottomRef, isFollowing, jumpToLatest };
 }
