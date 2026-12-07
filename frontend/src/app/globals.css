@@ -5,10 +5,16 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Owl Analytics — "Owl Night" theme.
- * Bridges design/tokens.json onto Tailwind v4's CSS-based theme so utilities
- * like bg-surface-800, text-ink-primary, gap-ds-4 and rounded-lg resolve to
- * the exact design values. Single dark theme — no light mode.
+ * World Cup AI Scout: the "Matchday" theme.
+ *
+ * A broadcast scoreboard crossed with a matchday programme: warm black, ivory
+ * ink, one sun-gold action, celeste for the data series, condensed capitals
+ * for display type, and no rounded corners anywhere. Structure comes from
+ * hairlines, not from filled, floating cards. Single dark theme, no light mode.
+ *
+ * Every color was generated in OKLCH and is written in hex, the project's
+ * notation; the OKLCH source sits beside each value so a step can be retuned
+ * without guessing. Measured pairs are listed in design/README.md.
  */
 @theme inline {
   /* Strong ease-out for UI entrances (Tailwind: ease-out-strong) */
@@ -27,7 +33,7 @@
     }
   }
 
-  /* "Scout is thinking" dots, shown until the first token arrives */
+  /* "Scout is thinking" marks, shown until the first token arrives */
   --animate-thinking-dot: thinking-dot 1.2s ease-in-out infinite both;
 
   @keyframes thinking-dot {
@@ -41,7 +47,7 @@
     }
   }
 
-  /* shadcn semantic tokens, mapped onto Owl Night */
+  /* shadcn semantic tokens, mapped onto the Matchday palette */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -62,31 +68,39 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  /* Owl Analytics design tokens (design/tokens.json) */
-  --color-surface-950: #0a0d12;
-  --color-surface-900: #12161d;
-  --color-surface-800: #1a2029;
-  --color-surface-700: #232a35;
-  --color-surface-600: #2c3440;
-  --color-border-subtle: #262e3a;
-  --color-border-strong: #3a4456;
-  --color-ink-primary: #f4f6f9;
-  --color-ink-secondary: #abb4c4;
-  --color-ink-muted: #95a0b3;
-  --color-ink-disabled: #4b5566;
-  --color-brand: #7e6fee;
-  --color-brand-strong: #998df2;
-  --color-on-brand: #0d0630;
-  --color-accent-live: #4e8ef7;
-  --color-accent-live-strong: #7fadf9;
-  --color-on-accent-live: #062341;
-  --color-data-positive: #35d18e;
-  --color-data-negative: #ff7a6b;
-  --color-data-neutral: #8b96aa;
-  --color-chat-user-surface: #211a3e;
+  /* Neutrals: one warm ramp (hue 95, barely any chroma) so black and ivory
+     sit in the same family as the gold. */
+  --color-surface-950: #090807; /* oklch(0.135 0.004 95) page */
+  --color-surface-900: #100f0d; /* oklch(0.170 0.005 95) shells, panel */
+  --color-surface-800: #181714; /* oklch(0.205 0.006 95) widgets, tiles */
+  --color-surface-700: #23221e; /* oklch(0.250 0.007 95) hover */
+  --color-surface-600: #2f2e29; /* oklch(0.300 0.008 95) selected */
+  --color-border-subtle: #2c2b27; /* oklch(0.290 0.007 95) structural hairlines */
+  --color-border-strong: #67665e; /* oklch(0.510 0.010 95) control boundaries */
+  --color-ink-primary: #f2f0e7; /* oklch(0.955 0.012 95) ivory */
+  --color-ink-secondary: #c0beb5; /* oklch(0.800 0.012 95) */
+  --color-ink-muted: #9d9b93; /* oklch(0.690 0.012 95) */
+  --color-ink-disabled: #575550; /* oklch(0.450 0.008 95) */
+
+  /* Sun gold: the assistant and the one primary action. Nothing else. */
+  --color-brand: #ebbd51; /* oklch(0.820 0.135 86) */
+  --color-brand-strong: #f6d476; /* oklch(0.880 0.120 90) hover */
+  --color-on-brand: #130f06; /* oklch(0.170 0.020 86) */
+
+  /* Celeste: side A of every data series, links and the focus ring. */
+  --color-accent-live: #8bc6ef; /* oklch(0.800 0.085 240) */
+  --color-accent-live-strong: #b1daf8; /* oklch(0.870 0.060 240) */
+  --color-on-accent-live: #081822; /* oklch(0.200 0.030 240) */
+
+  /* Outcomes: always paired with a glyph or a letter, never color alone. */
+  --color-data-positive: #56db8f; /* oklch(0.800 0.160 155) */
+  --color-data-negative: #fd7466; /* oklch(0.720 0.170 28) */
+  --color-data-neutral: #88867e; /* oklch(0.620 0.012 95) */
+
+  --color-chat-user-surface: var(--color-surface-800);
   --color-chat-ai-surface: var(--color-surface-800);
   --color-focus-ring: var(--color-accent-live);
-  --color-overlay-scrim: #05070ab8;
+  --color-overlay-scrim: #000000b8;
 
   /* Spacing — 8pt-ish rhythm, exact tokens.json steps only */
   --spacing-ds-1: 4px;
@@ -100,18 +114,19 @@
   --spacing-ds-12: 48px;
   --spacing-ds-16: 64px;
 
-  /* Radius — overrides shadcn's calc()-based scale with exact design values */
-  --radius-sm: 4px;
-  --radius-md: 8px;
-  --radius-lg: 12px;
-  --radius-xl: 20px;
-  --radius-full: 9999px;
+  /* Radius: there is none. Every step of the scale is zero, and the base
+     layer below enforces it for the classes this scale does not cover. */
+  --radius-sm: 0px;
+  --radius-md: 0px;
+  --radius-lg: 0px;
+  --radius-xl: 0px;
+  --radius-full: 0px;
 
-  /* Shadow */
-  --shadow-sm: 0 1px 2px rgba(2, 3, 5, 0.4);
-  --shadow-md: 0 8px 24px rgba(2, 3, 5, 0.55);
-  /* Top edge catching the light on a raised surface (Tailwind: inset-shadow-highlight) */
-  --inset-shadow-highlight: inset 0 1px 0 rgba(244, 246, 249, 0.06);
+  /* Shadow: surfaces are flat. Only layers that float over content (menus,
+     the mobile sheet, the jump control) cast one, to separate them from it. */
+  --shadow-sm: 0 1px 0 rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 16px 40px rgba(0, 0, 0, 0.7);
+  --inset-shadow-highlight: inset 0 0 0 transparent;
 
   /* Fonts (wired from next/font/google in app/layout.tsx) */
   --font-display: var(--font-display);
@@ -138,13 +153,24 @@
   --destructive: var(--color-data-negative);
   --destructive-foreground: #2a0805;
   --border: var(--color-border-strong);
-  --input: var(--color-surface-700);
+  --input: var(--color-border-strong);
   --ring: var(--color-accent-live);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+  /*
+   * No rounded corners, by rule rather than by habit. The radius scale above
+   * is already zero; this catches what it cannot reach: `rounded-full`,
+   * arbitrary values and component-library defaults. Shapes that are round
+   * by nature are SVG (the spinner, the age-mix ring) and are not affected.
+   */
+  *,
+  ::before,
+  ::after {
+    border-radius: 0 !important;
   }
   html {
     /* Native controls (autofill, pickers, default scrollbars) follow the dark theme. */
@@ -169,15 +195,14 @@
     color: var(--color-on-brand);
   }
   ::-webkit-scrollbar {
-    width: 12px;
-    height: 12px;
+    width: 10px;
+    height: 10px;
   }
   ::-webkit-scrollbar-track {
     background: var(--color-surface-950);
   }
   ::-webkit-scrollbar-thumb {
     background-color: var(--color-surface-600);
-    border-radius: var(--radius-full);
     border: 3px solid var(--color-surface-950);
   }
   ::-webkit-scrollbar-thumb:hover {
@@ -186,47 +211,64 @@
 }
 
 /*
- * Type scale (design/tokens.json "type.groups"). Kept as reusable component
- * classes per AGENTS.md's Tailwind rules: this pattern (exact family / size /
- * line-height / weight combinations) repeats across dozens of components with
- * no shadcn equivalent.
+ * Type scale. Kept as reusable component classes per AGENTS.md's Tailwind
+ * rules: these exact family / size / line-height / weight combinations repeat
+ * across dozens of components with no shadcn equivalent.
+ *
+ * Display and heading steps are condensed capitals (Big Shoulders): the
+ * scoreboard voice. A condensed face reads smaller than its size, so these
+ * steps run larger than a regular grotesk would at the same role. Body copy
+ * and labels stay in sentence case (Archivo) so prose is never set in caps.
+ * The smallest label and every measured number are monospaced.
  */
 @layer components {
   .text-display-xl {
     font-family: var(--font-display);
-    font-size: 64px;
-    line-height: 68px;
-    font-weight: 700;
+    font-size: 96px;
+    line-height: 88px;
+    font-weight: 800;
+    letter-spacing: 0.005em;
+    text-transform: uppercase;
   }
   .text-display-lg {
     font-family: var(--font-display);
-    font-size: 44px;
-    line-height: 48px;
-    font-weight: 700;
+    font-size: 64px;
+    line-height: 60px;
+    font-weight: 800;
+    letter-spacing: 0.005em;
+    text-transform: uppercase;
   }
   .text-display-md {
     font-family: var(--font-display);
-    font-size: 32px;
-    line-height: 38px;
-    font-weight: 600;
+    font-size: 44px;
+    line-height: 44px;
+    font-weight: 800;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
   }
   .text-heading-lg {
     font-family: var(--font-display);
-    font-size: 24px;
-    line-height: 30px;
-    font-weight: 600;
+    font-size: 32px;
+    line-height: 34px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    text-transform: uppercase;
   }
   .text-heading-md {
     font-family: var(--font-display);
-    font-size: 18px;
-    line-height: 24px;
-    font-weight: 600;
+    font-size: 23px;
+    line-height: 26px;
+    font-weight: 700;
+    letter-spacing: 0.015em;
+    text-transform: uppercase;
   }
   .text-heading-sm {
     font-family: var(--font-display);
-    font-size: 15px;
-    line-height: 20px;
-    font-weight: 600;
+    font-size: 18px;
+    line-height: 22px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-transform: uppercase;
   }
   .text-body-lg {
     font-family: var(--font-sans);
@@ -254,11 +296,11 @@
     letter-spacing: 0.01em;
   }
   .text-label-sm {
-    font-family: var(--font-sans);
+    font-family: var(--font-mono);
     font-size: 11px;
     line-height: 14px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
+    font-weight: 500;
+    letter-spacing: 0.08em;
     text-transform: uppercase;
   }
   .text-data-xl {
