@@ -13,6 +13,8 @@
 @theme inline {
   /* Strong ease-out for UI entrances (Tailwind: ease-out-strong) */
   --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  /* State changes: hover, press, open/close (Tailwind: ease-ui) */
+  --ease-ui: cubic-bezier(0.2, 0, 0, 1);
   /* Streamed words fade in as they are revealed (opacity only, so reduced motion keeps it) */
   --animate-stream-word: stream-word-in 400ms var(--ease-out-strong) both;
 
@@ -21,6 +23,20 @@
       opacity: 0;
     }
     to {
+      opacity: 1;
+    }
+  }
+
+  /* "Scout is thinking" dots, shown until the first token arrives */
+  --animate-thinking-dot: thinking-dot 1.2s ease-in-out infinite both;
+
+  @keyframes thinking-dot {
+    0%,
+    60%,
+    100% {
+      opacity: 0.25;
+    }
+    30% {
       opacity: 1;
     }
   }
@@ -94,6 +110,8 @@
   /* Shadow */
   --shadow-sm: 0 1px 2px rgba(2, 3, 5, 0.4);
   --shadow-md: 0 8px 24px rgba(2, 3, 5, 0.55);
+  /* Top edge catching the light on a raised surface (Tailwind: inset-shadow-highlight) */
+  --inset-shadow-highlight: inset 0 1px 0 rgba(244, 246, 249, 0.06);
 
   /* Fonts (wired from next/font/google in app/layout.tsx) */
   --font-display: var(--font-display);
@@ -129,6 +147,10 @@
     @apply border-border outline-ring/50;
   }
   html {
+    /* Native controls (autofill, pickers, default scrollbars) follow the dark theme. */
+    color-scheme: dark;
+    /* Controls draw their own pressed state, so the grey tap flash would double it. */
+    -webkit-tap-highlight-color: transparent;
     /* Firefox: thumb / track. Chromium/Safari use the ::-webkit- rules below --
        scrollbar-color alone renders a plain grey thumb on a white track there. */
     scrollbar-color: var(--color-surface-600) var(--color-surface-950);
@@ -136,6 +158,11 @@
   body {
     background: var(--color-surface-950);
     color: var(--color-ink-primary);
+  }
+  /* Tailwind v4 dropped the pointer cursor on buttons; the app wants it everywhere. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
   }
   ::selection {
     background: var(--color-brand);
@@ -266,5 +293,21 @@
   /* Focus ring: 2px accent-live, 2px offset, per design/README.md's hard rules. */
   .focus-ring {
     @apply outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus-ring);
+  }
+
+  /*
+   * Pressed feedback for raw <button>/<a> controls (the shadcn Button has it
+   * built in): colors ease over 150ms and the control scales to 0.96 while
+   * held. Scale is skipped under reduced motion; the color change remains.
+   */
+  .pressable {
+    transition-property: scale, background-color, border-color, color, opacity;
+    transition-duration: 150ms;
+    transition-timing-function: ease-out;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .pressable:not(:disabled):active {
+      scale: 0.96;
+    }
   }
 }

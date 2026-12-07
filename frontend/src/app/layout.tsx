@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { IBM_Plex_Mono, IBM_Plex_Sans, Space_Grotesk } from "next/font/google";
 import "./globals.css";
 
@@ -26,8 +26,14 @@ const plexMono = IBM_Plex_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Football Ai Scout",
+  title: "World Cup AI Scout",
   description: "FIFA World Cup 2026 stats assistant",
+};
+
+// Tints the mobile browser chrome to the page surface (surface-950).
+export const viewport: Viewport = {
+  themeColor: "#0a0d12",
+  colorScheme: "dark",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
