@@ -7,10 +7,14 @@
 /*
  * World Cup AI Scout: the "Matchday" theme.
  *
- * A broadcast scoreboard crossed with a matchday programme: warm black, ivory
- * ink, one sun-gold action, celeste for the data series, condensed capitals
- * for display type, and no rounded corners anywhere. Structure comes from
- * hairlines, not from filled, floating cards. Single dark theme, no light mode.
+ * A broadcast scoreboard crossed with a matchday programme: neutral black,
+ * white ink and a single accent, celeste, for the primary action and the
+ * highlighted data series; condensed capitals for display type, and no
+ * rounded corners anywhere. Structure comes from hairlines, not from filled,
+ * floating cards. Single dark theme, no light mode.
+ *
+ * Hard rule: no yellow, gold or amber anywhere in this palette. Yellow next
+ * to black is off limits for this product.
  *
  * Every color was generated in OKLCH and is written in hex, the project's
  * notation; the OKLCH source sits beside each value so a step can be retuned
@@ -68,34 +72,37 @@
   --color-input: var(--input);
   --color-ring: var(--ring);
 
-  /* Neutrals: one warm ramp (hue 95, barely any chroma) so black and ivory
-     sit in the same family as the gold. */
-  --color-surface-950: #090807; /* oklch(0.135 0.004 95) page */
-  --color-surface-900: #100f0d; /* oklch(0.170 0.005 95) shells, panel */
-  --color-surface-800: #181714; /* oklch(0.205 0.006 95) widgets, tiles */
-  --color-surface-700: #23221e; /* oklch(0.250 0.007 95) hover */
-  --color-surface-600: #2f2e29; /* oklch(0.300 0.008 95) selected */
-  --color-border-subtle: #2c2b27; /* oklch(0.290 0.007 95) structural hairlines */
-  --color-border-strong: #67665e; /* oklch(0.510 0.010 95) control boundaries */
-  --color-ink-primary: #f2f0e7; /* oklch(0.955 0.012 95) ivory */
-  --color-ink-secondary: #c0beb5; /* oklch(0.800 0.012 95) */
-  --color-ink-muted: #9d9b93; /* oklch(0.690 0.012 95) */
-  --color-ink-disabled: #575550; /* oklch(0.450 0.008 95) */
+  /* Neutrals: one ramp at hue 250 with barely any chroma, so black and
+     white carry no warm cast and sit beside the celeste. */
+  --color-surface-950: #07080a; /* oklch(0.135 0.004 250) page */
+  --color-surface-900: #0e1012; /* oklch(0.170 0.005 250) shells, panel */
+  --color-surface-800: #15171a; /* oklch(0.205 0.006 250) widgets, tiles */
+  --color-surface-700: #1f2225; /* oklch(0.250 0.007 250) hover */
+  --color-surface-600: #2b2e32; /* oklch(0.300 0.008 250) selected */
+  --color-border-subtle: #292c2f; /* oklch(0.290 0.007 250) structural hairlines */
+  --color-border-strong: #62676c; /* oklch(0.510 0.010 250) control boundaries */
+  --color-ink-primary: #f0f2f4; /* oklch(0.960 0.004 250) */
+  --color-ink-secondary: #babec3; /* oklch(0.800 0.008 250) */
+  --color-ink-muted: #979ca1; /* oklch(0.690 0.010 250) */
+  --color-ink-disabled: #52565a; /* oklch(0.450 0.008 250) */
 
-  /* Sun gold: the assistant and the one primary action. Nothing else. */
-  --color-brand: #ebbd51; /* oklch(0.820 0.135 86) */
-  --color-brand-strong: #f6d476; /* oklch(0.880 0.120 90) hover */
-  --color-on-brand: #130f06; /* oklch(0.170 0.020 86) */
-
-  /* Celeste: side A of every data series, links and the focus ring. */
-  --color-accent-live: #8bc6ef; /* oklch(0.800 0.085 240) */
-  --color-accent-live-strong: #b1daf8; /* oklch(0.870 0.060 240) */
-  --color-on-accent-live: #081822; /* oklch(0.200 0.030 240) */
+  /*
+   * Celeste: the one accent. `brand` is the assistant and the primary action;
+   * `accent-live` is side A of every data series, links and the focus ring.
+   * Two roles, one value: the tokens stay separate so a later theme can
+   * split them again without touching a component.
+   */
+  --color-brand: #7ac4f3; /* oklch(0.790 0.100 238) */
+  --color-brand-strong: #a2d9fc; /* oklch(0.860 0.075 236) hover */
+  --color-on-brand: #06131e; /* oklch(0.180 0.030 245) */
+  --color-accent-live: var(--color-brand);
+  --color-accent-live-strong: var(--color-brand-strong);
+  --color-on-accent-live: var(--color-on-brand);
 
   /* Outcomes: always paired with a glyph or a letter, never color alone. */
   --color-data-positive: #56db8f; /* oklch(0.800 0.160 155) */
   --color-data-negative: #fd7466; /* oklch(0.720 0.170 28) */
-  --color-data-neutral: #88867e; /* oklch(0.620 0.012 95) */
+  --color-data-neutral: #82878c; /* oklch(0.620 0.010 250) */
 
   --color-chat-user-surface: var(--color-surface-800);
   --color-chat-ai-surface: var(--color-surface-800);

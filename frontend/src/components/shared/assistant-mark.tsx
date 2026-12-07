@@ -1,10 +1,9 @@
 import { cn } from "@/lib/utils";
 
 /**
- * The World Cup AI Scout mark: the owl, cut in black out of a sun-gold tile.
- * Used in the sidebar, the mobile top bar, each answer and the sign-in page.
- * Gold is reserved for exactly this and the page's one primary action, per
- * design/README.md.
+ * The World Cup AI Scout mark: the owl, cut in black out of a tile in the
+ * brand color. Used in the sidebar, the mobile top bar, each answer and the
+ * sign-in page.
  */
 export function AssistantMark({ size = 32, className }: { size?: number; className?: string }) {
   const iconSize = Math.round(size * 0.875);

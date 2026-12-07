@@ -22,7 +22,7 @@ function AgeMixChart({ under23, over30 }: { under23: number; over30: number }) {
   const slices = [
     { label: "Under 23", value: under23, color: "var(--color-accent-live)" },
     { label: "23–30", value: remainder, color: "var(--color-ink-secondary)" },
-    { label: "Over 30", value: over30, color: "var(--color-brand)" },
+    { label: "Over 30", value: over30, color: "var(--color-data-neutral)" },
   ];
   let offset = 0;
 
@@ -57,7 +57,7 @@ function AgeMixChart({ under23, over30 }: { under23: number; over30: number }) {
                 slice.label === "Under 23"
                   ? "size-2 shrink-0 rounded-full bg-accent-live"
                   : slice.label === "Over 30"
-                    ? "size-2 shrink-0 rounded-full bg-brand"
+                    ? "size-2 shrink-0 bg-data-neutral"
                     : "size-2 shrink-0 rounded-full bg-ink-secondary"
               }
             />

@@ -33,7 +33,7 @@ export const metadata: Metadata = {
 
 // Tints the mobile browser chrome to the page surface (surface-950).
 export const viewport: Viewport = {
-  themeColor: "#090807",
+  themeColor: "#07080a",
   colorScheme: "dark",
 };
 
