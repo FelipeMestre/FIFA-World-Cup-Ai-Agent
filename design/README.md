@@ -50,6 +50,18 @@ Applied to Login, Main, HomeActive, HomePanel, AppSidebar and the four widgets. 
 - Primary buttons: `brand` fill with a soft violet glow shadow.
 - Candidates to add as tokens: `radius-2xl: 16px`, glow and highlight shadows.
 
+## Design refresh (December 2026)
+
+Implemented in `frontend/` on top of the canvas; where it differs from the premium layer above, this section wins.
+
+- No ambient glows and no glow shadows on buttons. Violet stays on the assistant mark, the one primary action (send, sign in) and the closing phrase of the home headline.
+- One composer for the empty state and the active thread. It grows with the text, keeps the match chip visible while its match is being sent, and stays usable while an answer streams.
+- Controls: hover and selected follow the surface ladder (800 → 700 → 600), pressed scales to 0.96 (`.pressable`, shadcn `Button`), state changes ease over 150ms. All movement sits behind `prefers-reduced-motion`.
+- While an answer arrives: a "Thinking…" status until the first output, the running tool named in plain words, and a "Jump to latest" control once the reader scrolls up.
+- Mobile: the top bar names the open thread and opens the sidebar as a drawer; the composer docks to the bottom edge.
+- Removed for having no job or no data behind them: the hero eyebrow pill, the "Tournament data up to date" status, the sidebar dataset card, the disabled SSO button and the "Forgot password?" text.
+- The team panel's grids follow the width of their container (side panel, mobile sheet, comparison column) instead of the viewport.
+
 ## Widget contract
 
 The assistant returns structured parts; the frontend maps each to a component:

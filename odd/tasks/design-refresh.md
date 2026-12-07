@@ -1,0 +1,49 @@
+# Design refresh
+
+Objective: improve the frontend's design and interactivity without changing the Owl Night identity.
+Branch: `feature/design-refresh` · Delivery: `ask-on-risk` · Runner: `cd frontend && npx vitest run` + `npm run lint`.
+
+## Specs
+
+- **S1** Scan every screen in the browser first: "`/home` (chat vacío y con conversación), la lista de conversaciones, los widgets y el panel lateral de equipos y partidos, `/login`, y las pantallas de admin. Revisá también vista mobile y modo oscuro si existe."
+- **S2** "dame una versión mejorada del diseño", implemented in `frontend/`, applying `better-ui`, `better-colors`, `better-layout`, `no-ai-design-slop`, `apple-design`.
+- **S3** "con mejor interactividad": "estados hover, focus y pressed, transiciones, feedback de carga, comportamiento del chat mientras llega la respuesta".
+- **S4** Follow `AGENTS.md`: Tailwind utilities on the `ds-*` scale, shadcn components before custom CSS, feature architecture, files under 400 lines, Next.js 16 docs.
+- **S5** Done means: own `feature/` branch, conventional commits, `npx vitest run` and lint pass, each screen verified in the browser, before/after captures with a short summary. No push, PR, merge or deploy.
+- **S6** Constraints: minimum real chat messages (OpenRouter key, 15 guest messages a day), never `pytest -m llm_eval`, never backend tests against the dev database.
+
+## Tasks
+
+- [x] **T1** (S2, S3, S4) Foundations: shared press/hover/focus states, pointer cursor, dark color scheme, one product name. Route: inline. Commits `a2975ab`, `948727a`.
+- [x] **T2** (S2, S3) One composer for the empty and thread states: auto-grow, focus frame, match chip always visible, typing while the answer streams. Route: inline. Commit `d24da58`.
+- [x] **T3** (S2, S4) Home shell, empty state and sidebar: one responsive layout, mobile drawer, Cmd/Ctrl+K, decoration without a job removed, `home-shell.tsx` at 275 lines. Route: inline. Commit `92a30a0`.
+- [x] **T4** (S3) Thread while the answer arrives: thinking status, readable tool status, jump to latest, answer action states. Route: inline. Commit `f266792`.
+- [x] **T5** (S2, S3) Sign-in page, side panel sheet, widget footer, team panel clipping. Route: inline. Commits `68feb36`, `f25ed73`.
+- [x] **T6** (S1, S5) Browser verification per screen and before/after captures. Guest screens verified; admin screens pending (see L4, L7).
+
+## Log
+
+- **L1** (2026-12-05, user, verbatim) "Quiero que mejores el diseño de la app. con /better-ui /better-colors /better-layout /no-ai-design-slop /apple-design Escanea como se ve la app y dame una versión mejorada del diseño y con mejor interactividad. /design"
+- **L2** (2026-12-05) PR #50 (streaming animation) is merged into `main` and present in this branch, so the chat work builds on it.
+- **L3** (2026-12-07) Scan findings that drive the tasks:
+  - Three product names on screen: "World Cup AI Scout" (sidebar), "Football Ai Scout" (tab title, mobile header), "Owl Analytics" (admin header).
+  - Two composers with separate state: the match chip only exists in the empty-state one, yet its selection keeps being sent on follow-ups with no visible chip to clear it.
+  - The main input has no focus indication (`focus:outline-none` on the textarea, nothing on the container) and does not grow with the text; it is disabled while the answer streams.
+  - Nothing is shown between sending and the first token; tool calls show the raw tool name.
+  - Mobile header: "History" and "New chat" do nothing; conversations are unreachable on mobile.
+  - Dead or fake controls: disabled "Continue with SSO", non-link "Forgot password?", "⌘K" hint with no handler, "Tournament data up to date" status with no source.
+  - Decoration without a job: ambient violet/blue glows, glow shadows on buttons, four differently tinted icon tiles, a dataset stat card inside the navigation.
+  - Measured contrast: all text pairs pass 4.5:1 (lowest: on-brand on brand 4.97, ink-muted on surface-700 5.47). Input boundary `border-strong` measures 1.98:1 on surface-950 and 1.67:1 on surface-800, below the 3:1 non-text guideline; left as is and reported, focus state strengthened instead.
+  - `home-shell.tsx` is 453 lines, over the 400-line limit.
+- **L4** (2026-12-07) Admin screens could not be opened: the test stack's admin is not the `env.example` account, so they are reviewed from code only and reported as not visually verified.
+- **L5** (2026-12-07) Found while verifying, both already present on `main`:
+  - The `.focus-ring` class never drew a ring: `outline-none` sets `--tw-outline-style: none` in Tailwind v4 and `outline-2` reads it. Measured on the old build with a keyboard-focused button: `outline-style: none`. Fixed in `948727a`; measured after: `solid 2px rgb(78, 142, 247)`, offset 2px.
+  - The team panel clipped the "Confederation" label and the age-mix percentages at 480px and on mobile. Fixed with container queries in `68feb36`.
+- **L6** (2026-12-07) Verification evidence:
+  - `npx vitest run`: 32 files, 180 tests passing (170 before, 10 added). `login-form.test.tsx` failed on `main` (expected a redirect to `/`, the form sends to `/home`); its expectation is corrected. The new tests were written after the implementation, so no RED was observed for them; the IME test was checked by removing its guard, which made it fail.
+  - `npx eslint`: 17 errors and 26 warnings, the same count and the same files as `main`. None in the changed lines. `npx tsc --noEmit`: clean. `next build` was not run (the dev server shares `.next`).
+  - Browser, own dev server on port 3300 against the test backend: empty state, thread, match picker, sign-in, widgets and panel preview at 1440x900; empty state, thread, conversations drawer and team sheet at 375x812 and 375x600. One real chat message was sent.
+- **L7** (2026-12-07) Not verified:
+  - Admin screens (`/identity-links`, `/sync-jobs`): the test stack rejects the `env.example` admin account. They inherit the `Button` and global changes and the corrected header name; nothing else in them was touched.
+  - A real widget inside a live thread, and the side panel opened from it: the test stack's dataset is empty (the match picker returns no results) and the one real question ended in the backend's "could not resolve" fallback. Widgets and the panel were checked with sample data on `/design-preview`.
+  - Light mode does not exist (single dark theme by design); none was added.
