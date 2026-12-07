@@ -290,9 +290,18 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* Focus ring: 2px accent-live, 2px offset, per design/README.md's hard rules. */
+  /*
+   * Focus ring: 2px accent-live, 2px offset, per design/README.md's hard rules.
+   * Plain CSS on purpose: Tailwind v4's `outline-none` also sets
+   * `--tw-outline-style: none`, which `outline-2` then reads, so the
+   * `outline-none focus-visible:outline-2` pair never drew a ring.
+   */
   .focus-ring {
-    @apply outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--color-focus-ring);
+    outline: none;
+  }
+  .focus-ring:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
   }
 
   /*
