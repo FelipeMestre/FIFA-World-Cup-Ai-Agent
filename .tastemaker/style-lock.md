@@ -1,41 +1,45 @@
 # Style lock: World Cup AI Scout
 
-Locked 2026-12-07. Implemented in `frontend/src/app/globals.css`. Reuse these tokens; do not re-derive a palette or a type pairing for new screens.
+Locked 2026-12-07; the palette was confirmed by the user the same day. Implemented in `frontend/src/app/globals.css`. Reuse these tokens; do not re-derive a palette or a type pairing for new screens.
 
 ## Direction
 
-- Thesis: a broadcast scoreboard crossed with a matchday programme. Warm black, ivory ink, one sun-gold action, celeste for the data series, condensed capitals, no rounded corners, structure drawn with hairlines.
+- Thesis: a broadcast scoreboard crossed with a matchday programme. Neutral black, white ink, one accent (celeste), condensed capitals, no rounded corners, structure drawn with hairlines.
 - First viewport: a left-aligned headline in condensed capitals, a strip with what the dataset covers, a square command bar, a numbered index of example questions.
-- Risk: capitals plus gold can read as a betting site if overused. Gold stays on the assistant mark, the one primary action and the headline's closing line.
+- Hard rule from the user: **yellow and black are never used together**. This palette contains no yellow, gold or amber at all, and no warm cast in its neutrals.
 
 ## Palette
 
-Generated in OKLCH, written in hex (the project's notation). Neutrals share hue 95.
+Generated in OKLCH, written in hex (the project's notation). Neutrals share hue 250 at almost no chroma.
 
 | Role | Token | Hex |
 | --- | --- | --- |
-| Page | `surface-950` | `#090807` |
-| Shells, panel, widgets | `surface-900` | `#100f0d` |
-| Tiles | `surface-800` | `#181714` |
-| Hover | `surface-700` | `#23221e` |
-| Selected | `surface-600` | `#2f2e29` |
-| Structural hairline | `border-subtle` | `#2c2b27` |
-| Control boundary | `border-strong` | `#67665e` |
-| Text | `ink-primary` | `#f2f0e7` |
-| Secondary text | `ink-secondary` | `#c0beb5` |
-| Muted text | `ink-muted` | `#9d9b93` |
-| Assistant, primary action | `brand` | `#ebbd51` (hover `#f6d476`, label `#130f06`) |
-| Series A, links, focus ring | `accent-live` | `#8bc6ef` |
+| Page | `surface-950` | `#07080a` |
+| Shells, panel, widgets | `surface-900` | `#0e1012` |
+| Tiles | `surface-800` | `#15171a` |
+| Hover | `surface-700` | `#1f2225` |
+| Selected | `surface-600` | `#2b2e32` |
+| Structural hairline | `border-subtle` | `#292c2f` |
+| Control boundary | `border-strong` | `#62676c` |
+| Text | `ink-primary` | `#f0f2f4` |
+| Secondary text, series B | `ink-secondary` | `#babec3` |
+| Muted text | `ink-muted` | `#979ca1` |
+| Assistant, primary action | `brand` | `#7ac4f3` (hover `#a2d9fc`, label `#06131e`) |
+| Series A, links, focus ring | `accent-live` | same value as `brand` |
+| Third data band, benchmark | `data-neutral` | `#82878c` |
 | Positive / negative outcome | `data-positive` / `data-negative` | `#56db8f` / `#fd7466` |
+
+One accent, two roles: `brand` and `accent-live` hold the same celeste but stay separate tokens, so a later theme can split them without touching a component.
 
 ## Color contract
 
 Measured with `check_contrast.py --matrix`.
 
-- Text-safe (4.5:1 or more): ink-primary on 950 (17.53) and on 800 (15.70); ink-muted on 900 (6.88), 800 (6.44) and 700 (5.72); brand on 950 (11.37); label on brand (10.86); accent-live on 950 (10.88) and 900 (10.42); data-negative on 900 (7.18); data-positive on 900 (10.88).
-- UI-safe (3:1 or more): border-strong on 950 (3.47), 900 (3.32) and 800 (3.11).
-- Decorative only: border-subtle on 950 (1.41); surface steps against each other. Never the only carrier of a state.
-- Not legal: ivory text on gold or on celeste (1.5 to 1.6). Labels on those fills use the dark `on-*` token.
+- Text-safe (4.5:1 or more): ink-primary on 950 (17.85) and on 800 (16.00); ink-secondary on 800 (9.61); ink-muted on 900 (6.89), 800 (6.49) and 700 (5.77); celeste on 950 (10.51), 900 (10.00) and 800 (9.42); label on celeste (9.84); data-negative on 900 (7.14); data-positive on 900 (10.83); data-neutral on 800 (4.95).
+- UI-safe (3:1 or more): border-strong on 950 (3.51), 900 (3.34) and 800 (3.14).
+- Decorative only: border-subtle on 950 (1.43); surface steps against each other. Never the only carrier of a state.
+- Not legal: white text on a celeste fill (1.70). Labels on celeste use the dark `on-brand` token.
+- Series A (celeste) and series B (`ink-secondary`) have the same lightness and differ by hue only; they are always also told apart by position or label.
 
 ## Typography
 
@@ -71,10 +75,11 @@ App-shell track only: 150ms ease-out on state changes, pressed scale 0.96, 300ms
 
 ## Assets
 
-No photography or illustration: the screens are data views. The owl mark is preserved from the existing identity and recut in black on a gold tile. Icons: lucide only.
+No photography or illustration: the screens are data views. The owl mark is preserved from the existing identity and recut in black on a celeste tile. Icons: lucide only.
 
 ## Do not
 
-- Round a corner, add a glow, or put gold on anything but the assistant mark, the primary action and the headline's closing line.
+- Use yellow, gold or amber, in any role. Yellow next to black is off limits for this user.
+- Round a corner or add a glow.
 - Set body copy or questions in capitals.
 - Use `cn` from the `cn` package directly: import it from `@/lib/utils`, which knows the type scale.
