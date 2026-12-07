@@ -17,3 +17,4 @@ class CurrentUserResponse(BaseModel):
     email: EmailStr
     name: str = Field(min_length=1, max_length=128)
     is_admin: bool
+    is_guest: bool

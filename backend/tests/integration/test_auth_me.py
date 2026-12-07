@@ -56,6 +56,24 @@ async def test_me_returns_the_authenticated_users_name(client: AsyncClient) -> N
     assert body["email"] == _EMAIL
     assert body["name"] == _NAME
     assert body["is_admin"] is False
+    assert body["is_guest"] is False
+
+
+@pytest.mark.asyncio
+async def test_me_marks_a_guest_session(client: AsyncClient) -> None:
+    app.dependency_overrides[parse_jwt_data] = lambda: {
+        "sub": str(_USER_ID),
+        "is_admin": False,
+        "is_guest": True,
+    }
+
+    response = await client.get(
+        "/api/v1/auth/me",
+        headers={"Authorization": "Bearer test-token"},
+    )
+
+    assert response.status_code == 200
+    assert response.json()["is_guest"] is True
 
 
 @pytest.mark.asyncio

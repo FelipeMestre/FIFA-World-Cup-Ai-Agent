@@ -116,6 +116,7 @@ async def test_guest_session_creates_a_guest_user_with_a_long_lived_token(
     assert me.status_code == 200
     assert me.json()["name"] == "Guest"
     assert me.json()["is_admin"] is False
+    assert me.json()["is_guest"] is True
 
 
 async def test_each_guest_session_is_a_separate_user(client: AsyncClient) -> None:

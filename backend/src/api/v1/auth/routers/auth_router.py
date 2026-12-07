@@ -74,7 +74,8 @@ async def start_guest_session(
     summary="Return the authenticated user",
     description=(
         "Loads the user identified by the JWT `sub` claim. "
-        "Used by the app shell to show the display name."
+        "Used by the app shell to show the display name and to tell a guest "
+        "session from a registered one."
     ),
     responses={
         status.HTTP_401_UNAUTHORIZED: {"description": "Missing, invalid, or expired token"},
@@ -102,4 +103,7 @@ async def get_me(
         email=user.email,
         name=user.name,
         is_admin=user.is_admin,
+        # Being a guest is a property of the session, not of the user row:
+        # only tokens issued by `start_guest_session` carry the claim.
+        is_guest=bool(token_data.get("is_guest", False)),
     )
